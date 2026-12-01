@@ -1769,7 +1769,8 @@ class Frame:
             showcase_classic = self.showcase() and not self.story_style()
             if (self.story_style() or showcase_classic) and self.cfg.get("auto_rotate"):
                 if self._step_due is None:
-                    self._step_due = now + 30  # start the first collage shortly after start-up
+                    # start the first collage shortly after start-up (straight away in the showcase)
+                    self._step_due = now + (2 if self.showcase() else 30)
                 self.next_rotation = self._step_due
                 if now >= self._step_due - 0.5:
                     if self.player.playing or not self.display.screen_on:
