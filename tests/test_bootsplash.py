@@ -114,7 +114,11 @@ def test_install_and_remove_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setattr(bs, "IMAGE_PNG", tmp_path / "splash.png")
     monkeypatch.setattr(bs, "IMAGE_META", tmp_path / "splash.json")
     monkeypatch.setattr(bs, "UNIT", tmp_path / "pi-frame-splash.service")
+    monkeypatch.setattr(bs, "LATE_UNIT", tmp_path / "pi-frame-splash-late.service")
+    hook = tmp_path / "splash-screen-hook.sh"  # what configure-splash leaves behind
+    monkeypatch.setattr(bs, "HOOK", hook)
     assert bs.install() == 0
+    hook.write_text("#!/bin/sh\n")
     called = log.read_text().split()
     assert called[0] == str(tmp_path / "splash.tga") and "--no-cmdline" in called  # we edit cmdline ourselves
     assert (boot / "cmdline.txt.pre-bootsplash").read_text() == CMDLINE  # backups taken
@@ -123,15 +127,47 @@ def test_install_and_remove_end_to_end(tmp_path, monkeypatch):
     assert "disable_splash=1" in (boot / "config.txt").read_text()
     unit = (tmp_path / "pi-frame-splash.service").read_text()
     assert "Before=systemd-udev-trigger.service" in unit and "console_splash.py" in unit
+    late = (tmp_path / "pi-frame-splash-late.service").read_text()
+    assert "console_splash.py --after-driver" in late and "Before=" not in late  # holds nothing up
     assert (tmp_path / "splash.png").exists()
     meta = json.loads((tmp_path / "splash.json").read_text())
     assert meta["orientation"] == "landscape" and meta["rotation"] == 0  # what the images were made for
+    calls = len(log.read_text().splitlines())
+    assert bs.install() == 0  # nothing changed (an update): the start-up files are left alone
+    assert len(log.read_text().splitlines()) == calls
     assert bs.install((2560, 1440)) == 0  # for a given size (a resolution change, before restarting)
+    assert len(log.read_text().splitlines()) == calls + 1  # a new picture: rebuilt
     assert json.loads((tmp_path / "splash.json").read_text())["size"] == [2560, 1440]
     assert Image.open(tmp_path / "splash.png").size == (2560, 1440)
     assert bs.install() == 0 and (boot / "config.txt").read_text().count("disable_splash=1") == 1  # re-run safe
     assert bs.remove() == 0
     assert not (tmp_path / "pi-frame-splash.service").exists()
+    assert not (tmp_path / "pi-frame-splash-late.service").exists()
     assert "console=tty1" in (boot / "cmdline.txt").read_text().split()
     assert sorted((boot / "cmdline.txt").read_text().split()) == sorted(CMDLINE.split())  # back as it was
     assert (boot / "config.txt").read_text().strip() == CONFIG.strip()
+
+
+def test_splash_drawn_again_once_the_screen_driver_takes_over(tmp_path):
+    spec = importlib.util.spec_from_file_location("console_splash", ROOT / "deploy" / "console_splash.py")
+    cs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cs)
+    name = tmp_path / "name"
+    name.write_text("simple\n")  # the firmware's framebuffer, early in boot
+    t, drawn = [0.0], []
+
+    def sleep(s):
+        t[0] += s
+        if t[0] > 3:
+            name.write_text("vc4drmfb\n")  # the screen driver takes over
+
+    assert cs.after_driver(str(name), wait=20, draw=lambda: drawn.append(t[0]) or 0,
+                           sleep=sleep, clock=lambda: t[0]) == 0
+    assert len(drawn) == 1 and drawn[0] > 3
+    # no screen driver ever: gives up quietly, the first drawing stands
+    name.write_text("simple\n")
+    drawn.clear()
+    t[0] = 0.0
+    assert cs.after_driver(str(name), wait=5, draw=lambda: drawn.append(1) or 0,
+                           sleep=lambda s: t.__setitem__(0, t[0] + s), clock=lambda: t[0]) == 0
+    assert drawn == []

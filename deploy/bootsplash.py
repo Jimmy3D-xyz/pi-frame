@@ -55,6 +55,21 @@ ExecStart=/usr/bin/python3 {app}/deploy/console_splash.py
 [Install]
 WantedBy=sysinit.target
 """
+# the same drawing again once the screen driver has taken over (its framebuffer starts black)
+LATE_UNIT = Path("/etc/systemd/system/pi-frame-splash-late.service")
+LATE_UNIT_TEXT = """[Unit]
+Description=Pi Frame boot splash, drawn again once the screen driver takes over
+DefaultDependencies=no
+After=pi-frame-splash.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 {app}/deploy/console_splash.py --after-driver
+
+[Install]
+WantedBy=sysinit.target
+"""
+HOOK = Path("/etc/initramfs-tools/hooks/splash-screen-hook.sh")  # rpi-splash-screen-support's
 MAX_W, MAX_H, MAX_COLOURS = 1920, 1080, 224  # limits of the kernel's fullscreen logo
 SPLASH_PARAMS = ["loglevel=5", "fullscreen_logo=1", "fullscreen_logo_name=logo.tga", "vt.global_cursor_default=0"]
 REMOVE_PARAMS = ["plymouth.ignore-serial-consoles"]
@@ -243,7 +258,10 @@ def install(size: tuple[int, int] | None = None) -> int:
         pass
     panel = size or panel_size()
     orient, rot = cfg.get("display_orientation", "landscape"), int(cfg.get("display_rotation_deg", 0))
+    before = IMAGE.read_bytes() if IMAGE.exists() else None
     kernel, full = make_image(IMAGE, panel, orient, rot)
+    # unchanged (as on most updates): the start-up files already have it, so they're left alone
+    unchanged = before is not None and before == IMAGE.read_bytes() and HOOK.exists()
     # the clean redraw: whole screen, same logo pixels as the kernel's, plus "please wait"
     add_note(full, panel, orient, rot).save(IMAGE_PNG)
     IMAGE_META.write_text(json.dumps({"size": list(panel), "orientation": orient, "rotation": rot}))
@@ -252,7 +270,9 @@ def install(size: tuple[int, int] | None = None) -> int:
         print("    boot image isn't usable: " + "; ".join(problems))
         return 1
     print(f"    boot image: {IMAGE} (for a {panel[0]}x{panel[1]} screen, {cfg.get('display_orientation', 'landscape')})")
-    if shutil.which("configure-splash"):
+    if unchanged:
+        print("    boot image unchanged: start-up files left as they are")
+    elif shutil.which("configure-splash"):
         r = subprocess.run(["configure-splash", str(IMAGE), "--no-cmdline", "--skip-image-checks"],
                            capture_output=True, text=True)
         if r.returncode != 0:
@@ -263,9 +283,10 @@ def install(size: tuple[int, int] | None = None) -> int:
     # the early step that turns console text off and redraws the splash cleanly
     UNIT.parent.mkdir(parents=True, exist_ok=True)
     UNIT.write_text(UNIT_TEXT.format(app=ROOT))
+    LATE_UNIT.write_text(LATE_UNIT_TEXT.format(app=ROOT))
     if shutil.which("systemctl"):
         subprocess.run(["systemctl", "daemon-reload"], check=False)
-        subprocess.run(["systemctl", "enable", UNIT.name], check=False, capture_output=True)
+        subprocess.run(["systemctl", "enable", UNIT.name, LATE_UNIT.name], check=False, capture_output=True)
     cmdline, config = BOOT / "cmdline.txt", BOOT / "config.txt"
     for path, edit in ((cmdline, edit_cmdline), (config, edit_config)):
         if path.exists():
@@ -282,14 +303,16 @@ def remove() -> int:
         if path.exists():
             _write(path, edit(path.read_text(), False))
             print(f"    restored {path}")
-    if UNIT.exists():
-        if shutil.which("systemctl"):
-            subprocess.run(["systemctl", "disable", UNIT.name], check=False, capture_output=True)
-        UNIT.unlink()
-    hook = Path("/etc/initramfs-tools/hooks/splash-screen-hook.sh")
+    for unit in (UNIT, LATE_UNIT):
+        if unit.exists():
+            if shutil.which("systemctl"):
+                subprocess.run(["systemctl", "disable", unit.name], check=False, capture_output=True)
+            unit.unlink()
+    hook = HOOK
     if hook.exists():
         hook.unlink()
-        subprocess.run(["update-initramfs", "-k", "all", "-u"], check=False)
+        if shutil.which("update-initramfs"):
+            subprocess.run(["update-initramfs", "-k", "all", "-u"], check=False)
     print("    boot screen removed; reboot to see the normal boot text again")
     return 0
 

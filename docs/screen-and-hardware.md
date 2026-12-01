@@ -93,10 +93,20 @@ How the text is kept away: the console moves to a hidden screen
 (`console=tty1` becomes `console=tty3`) and `loglevel=5` keeps the kernel's
 on-screen messages to warnings. About 5 seconds into boot,
 `pi-frame-splash.service` switches the screen to graphics mode and redraws
-the logo, and the frame keeps graphics mode on while it runs.
+the logo, and the frame keeps graphics mode on while it runs. Then the
+screen driver takes over from the Pi's start-up picture (switching the
+screen to its full resolution, with a fresh, black picture), so
+`pi-frame-splash-late.service` waits for that and draws the logo once more.
+
+Updates remake the logo but only rebuild the Pi's start-up files when it has
+actually changed (a new screen size or orientation).
 
 Lessons learned getting here, in case you change these settings:
 
+- The redraw races the screen driver: on some starts it ran just before the
+  driver replaced the screen's picture with a black one, and the logo was
+  gone until the frame started. Hence the second drawing once the driver
+  has taken over.
 - Don't remove `console=tty1` without adding another console. On a Pi 4 the
   serial port is off, so that leaves no console at all and boot stops at the
   logo. (This is what Raspberry Pi's own tool does.)

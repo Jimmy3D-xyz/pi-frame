@@ -3,6 +3,7 @@
 Each version and what it brought, newest first. The full details are in the
 commit messages; releases are on the [Releases](https://github.com/Jimmy3D-xyz/pi-frame/releases) page.
 
+- **0.38.0-beta.13** (2026-12-01, test): The start-up logo is drawn again once the screen driver takes over; updates no longer rebuild the start-up files when the logo hasn't changed.
 - **0.38.0-beta.12** (2026-12-01, test): Showcase runs like demo mode, with your own photos and videos; a Shut down button in Maintenance → Actions.
 - **0.38.0-beta.11** (2026-12-01, test): A quicker showcase.
 - **0.38.0-beta.10** (2026-11-26, test): Showcase: your own photos and videos, quickly through every style.

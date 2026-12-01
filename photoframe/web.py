@@ -1112,9 +1112,16 @@ def create_app(frame: Frame) -> Flask:
         for title, cmd in [("frame log (this boot)", ["journalctl", "-u", "pi-photoframe", "-b", "--no-pager", "-n", "400"]),
                            ("network log (this boot)", ["journalctl", "-u", "NetworkManager", "-b", "--no-pager", "-n", "200"]),
                            ("wifi log (this boot)", ["journalctl", "-u", "wpa_supplicant", "-b", "--no-pager", "-n", "100"]),
-                           ("kernel warnings (this boot)", ["journalctl", "-k", "-b", "-p", "warning", "--no-pager", "-n", "200"])]:
+                           ("kernel warnings (this boot)", ["journalctl", "-k", "-b", "-p", "warning", "--no-pager", "-n", "200"]),
+                           ("boot screen (this boot)", ["journalctl", "-b", "--no-pager", "-n", "60", "-o", "short-precise",
+                                                        "--grep", "logo|framebuffer|fb0|splash"])]:
             out = health._run(cmd, timeout=15)
             parts += ["", f"== {title}", out if out is not None else "(not available)"]
+        try:
+            made_for = Path("/usr/share/pi-photoframe/splash.json").read_text().strip()
+        except OSError:
+            made_for = "(no boot logo set up)"
+        parts += ["", "== boot logo made for", made_for]
         name = f"pi-frame-diagnostics-{time.strftime('%Y%m%d-%H%M')}.txt"
         return Response("\n".join(parts), mimetype="text/plain",
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})

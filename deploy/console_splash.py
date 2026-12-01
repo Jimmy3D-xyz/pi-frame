@@ -55,5 +55,36 @@ def main(fb: str = "/dev/fb0", splash: Path = SPLASH, geometry=None, tty: str = 
     return 0
 
 
+def after_driver(name: str = "/sys/class/graphics/fb0/name", wait: float = 20.0, poll: float = 0.2,
+                 draw=None, sleep=None, clock=None) -> int:
+    """Draw the splash again once the screen's own driver has taken over.
+    Early in boot the screen is the firmware's simple framebuffer (1920x1080);
+    a few seconds later the screen driver (vc4) replaces it with its own, which
+    starts black, and switches the screen to its proper resolution. main() can
+    run either side of that moment, so this waits for it (in its own service,
+    pi-frame-splash-late, holding nothing else up) and draws the splash then."""
+    import time
+
+    draw = draw or main
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+
+    def driver() -> str:
+        try:
+            return Path(name).read_text().strip()
+        except OSError:
+            return ""
+
+    end = clock() + wait
+    while clock() < end:
+        if "drm" in driver():  # e.g. vc4drmfb: the screen driver's own framebuffer
+            sleep(0.5)  # let it finish setting the screen up
+            return draw()
+        sleep(poll)
+    return 0  # never took over (no screen driver): the first drawing stands
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--after-driver"]:
+        sys.exit(after_driver())
     sys.exit(main())
