@@ -28,6 +28,34 @@ def allow_frame(tty: str = "/dev/tty1") -> bool:
         return False
 
 
+def put_on_screen(fb: str = "/dev/fb0") -> bool:
+    """Have the screen driver show its framebuffer. When vc4 takes over from the
+    firmware's framebuffer, its own isn't on screen until something sets its mode,
+    normally the text console, which we've switched off: so the splash would be
+    drawn into a picture nobody sees. Setting the framebuffer's current mode
+    again (forced) puts it on screen. Harmless if it's already showing, and on
+    the firmware's framebuffer (which refuses it)."""
+    import fcntl
+    import os
+
+    FBIOGET_VSCREENINFO, FBIOPUT_VSCREENINFO = 0x4600, 0x4601
+    ACTIVATE, FB_ACTIVATE_FORCE = 84, 128  # offset of `activate` in fb_var_screeninfo
+    try:
+        fd = os.open(fb, os.O_RDWR)
+    except OSError:
+        return False
+    try:
+        var = bytearray(160)
+        fcntl.ioctl(fd, FBIOGET_VSCREENINFO, var)
+        var[ACTIVATE:ACTIVATE + 4] = (FB_ACTIVATE_FORCE).to_bytes(4, "little")
+        fcntl.ioctl(fd, FBIOPUT_VSCREENINFO, var)
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
 def main(fb: str = "/dev/fb0", splash: Path = SPLASH, geometry=None, tty: str = "/dev/tty1") -> int:
     from photoframe import console
 
@@ -39,6 +67,8 @@ def main(fb: str = "/dev/fb0", splash: Path = SPLASH, geometry=None, tty: str = 
     # initramfs); if not, just leave the kernel's logo as it is.
     if not Path(fb).exists() or not splash.exists():
         return 0
+    if geometry is None:
+        put_on_screen(fb)
     from PIL import Image
 
     from photoframe.display import FramebufferDisplay
@@ -62,7 +92,8 @@ def after_driver(name: str = "/sys/class/graphics/fb0/name", wait: float = 20.0,
     a few seconds later the screen driver (vc4) replaces it with its own, which
     starts black, and switches the screen to its proper resolution. main() can
     run either side of that moment, so this waits for it (in its own service,
-    pi-frame-splash-late, holding nothing else up) and draws the splash then."""
+    pi-frame-splash-late, holding nothing else up), puts the driver's framebuffer
+    on screen (see put_on_screen) and draws the splash then."""
     import time
 
     draw = draw or main

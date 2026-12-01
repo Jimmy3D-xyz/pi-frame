@@ -103,10 +103,12 @@ actually changed (a new screen size or orientation).
 
 Lessons learned getting here, in case you change these settings:
 
-- The redraw races the screen driver: on some starts it ran just before the
-  driver replaced the screen's picture with a black one, and the logo was
-  gone until the frame started. Hence the second drawing once the driver
-  has taken over.
+- When the screen driver takes over from the Pi's start-up picture, its own
+  picture isn't on screen until something sets the screen up, normally the
+  text console, which is switched off here. So drawing the logo wasn't
+  enough: the screen stayed black until the frame started. The redraws now
+  ask the driver to show its picture first, and the second one waits for the
+  driver to take over, which can happen just after the first.
 - Don't remove `console=tty1` without adding another console. On a Pi 4 the
   serial port is off, so that leaves no console at all and boot stops at the
   logo. (This is what Raspberry Pi's own tool does.)
