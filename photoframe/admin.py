@@ -64,6 +64,7 @@ def from_browser(headers) -> bool:
 ADMIN_PREFIXES = (
     "/api/maintenance/update", "/api/maintenance/ssh", "/api/maintenance/reset", "/api/maintenance/wifi",
     "/api/maintenance/diagnostics", "/api/maintenance/restart", "/api/maintenance/reboot",
+    "/api/maintenance/shutdown",
     "/api/backup", "/api/cloud", "/api/admin/page-password",
     "/api/wifi/connect",  # changing network (free while the setup hotspot is up)
     "/api/display/mode", "/api/display/detect",  # screen resolution (restarts the Pi)

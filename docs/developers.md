@@ -139,7 +139,7 @@ errors or placeholder values. Pi Frame adds:
 | `GET /api/wifi/status`, `GET /api/wifi/networks`, `POST /api/wifi/connect`, `GET /setup` | Wi-Fi setup |
 | `GET/DELETE /api/maintenance/wifi[?name=…]` | Saved Wi-Fi networks; forget one |
 | `GET /api/maintenance`, `GET /api/maintenance/events` | Health and recent activity |
-| `POST /api/maintenance/check-network\|restart\|reboot`, `GET /api/maintenance/diagnostics` | Maintenance actions |
+| `POST /api/maintenance/check-network\|restart\|reboot\|shutdown`, `GET /api/maintenance/diagnostics` | Maintenance actions |
 | `GET/DELETE /api/maintenance/update`, `POST /api/maintenance/update/upload\|install` | Software updates |
 | `GET /api/backup` | Backup settings, sizes, last and next backup, backups kept on the frame |
 | `GET /api/backup/download?kind=settings\|full` | Download a new backup |
@@ -176,7 +176,7 @@ config fields beyond the firmware's are listed with their defaults in
   neither header, so the image server and Home Assistant are unaffected.
 - **Two levels.** The page password (optional, HTTP basic auth) covers the
   whole page and API. The admin options (`ADMIN_PREFIXES`: updates, SSH,
-  reset, saved Wi-Fi and changing network, diagnostics, restart, reboot,
+  reset, saved Wi-Fi and changing network, diagnostics, restart, reboot, shut down,
   screen resolution changes, backups, synced folders, the page password) and the admin settings in
   `/api/config` (`ADMIN_KEYS`: passwords, update and backup settings) also
   need the admin unlocked: a random token in the `pf_admin` cookie

@@ -492,31 +492,46 @@ def test_early_redraw_never_stretches(tmp_path, monkeypatch):
 
 
 # ---------------- showcase ----------------
-def test_showcase_lays_quick_settings_over_the_saved_ones(frame):
-    from photoframe.config import SHOWCASE
-    frame.cfg.update({"slideshow_styles": ["living"], "slideshow_style": "living", "living_minutes": 5,
-                      "clip_every_minutes": 30})
+def test_showcase_runs_the_demo_sequence_with_the_frames_own_photos(frame, monkeypatch):
+    saved = frame.cfg.snapshot()
+    frame.cfg.update({"showcase_mode": True, "transition": "none"})
+    add_video(frame, "beach.mp4", (1920, 1080))
+    played = []
+
+    def play(path, **kw):
+        played.append(kw)
+        frame.player.playing = None
+        return "finished"
+
+    monkeypatch.setattr(frame.player, "play", play)
+    assert frame.showcase() and frame._script() is frame.showcase_demo
+    steps = []
+    for _ in range(len(frame.showcase_demo.script)):
+        ok, msg = frame.rotate()
+        assert ok
+        steps.append(msg)
+        wait_for(lambda: frame.player.playing is None)
+        frame.player.playing = None
+    kinds = " ".join(steps)
+    for k in ("showcase: photo", "(3d)", "collage (zoom-out)", "swap (slide)", "(zoom-in)", "in the collage"):
+        assert k in kinds, (k, steps)
+    assert "card" not in kinds  # no info slides
+    own = {p.name for p in frame.storage.rotation_pool()}
+    assert frame.state["current"]["source"] == "showcase"
+    # a clip played in a space of the collage
+    assert played and played[0]["surround"] and played[0]["max_seconds"] == frame.cfg.get("clip_seconds")
+    # the slideshow's own settings are left alone
+    after = frame.cfg.snapshot()
+    assert {k: v for k, v in after.items() if k not in ("showcase_mode", "transition")} == \
+           {k: v for k, v in saved.items() if k not in ("showcase_mode", "transition")}
+    assert own
+
+
+def test_showcase_off_goes_back_to_the_slideshow(frame):
     frame.cfg.update({"showcase_mode": True})
-    assert frame.showcase()
-    assert frame.cfg.get("slideshow_styles") == ["classic", "story", "spotlight", "living"]
-    assert frame.cfg.get("living_minutes") == SHOWCASE["living_minutes"]
-    assert frame.cfg.snapshot()["clip_every_minutes"] == 1
-    # the saved settings are untouched, and the web page shows them
-    assert frame.cfg.public()["living_minutes"] == 5 and frame.cfg.public()["slideshow_styles"] == ["living"]
+    assert frame.rotate()[1].startswith("showcase")
     frame.cfg.update({"showcase_mode": False})
-    assert frame.cfg.get("living_minutes") == 5 and frame.cfg.get("clip_every_minutes") == 30
-
-
-def test_showcase_goes_through_every_style(frame):
-    frame.cfg.update({"showcase_mode": True})
-    seen = []
-    for _ in range(60):
-        frame.rotate()
-        if frame._style not in seen:
-            seen.append(frame._style)
-        if len(seen) == 4:
-            break
-    assert seen == ["classic", "story", "spotlight", "living"]
+    assert frame._script() is None and not frame.rotate()[1].startswith("showcase")
 
 
 def test_demo_mode_takes_priority_over_the_showcase(frame):

@@ -35,9 +35,12 @@ class Sample:
     creator: str
     date: str
     size: tuple[int, int]
+    own: bool = False  # one of the frame's own photos (the showcase): no sample credit
 
     @property
     def caption(self) -> str:
+        if self.own:
+            return ""
         who = self.creator + (f", {self.date}" if self.date and not self.creator.startswith("NASA") else "")
         return f"{self.title} · {who}"
 
@@ -167,8 +170,31 @@ class Demo:
         ("photo", "3d"),
     ]
 
-    def __init__(self):
-        self.samples = samples()
+    # The showcase: the same, with the frame's own photos and videos and no info slides;
+    # "clip" is a short video clip playing in one of the collage's spaces.
+    SHOWCASE_SCRIPT = [
+        ("photo", "fade"),
+        ("photo", "3d"),
+        ("collage", "zoom-out"),
+        ("swap", "slide"),
+        ("clip", "collage"),
+        ("swap", "slide"),
+        ("pick", "zoom-in"),
+        ("photo", "3d"),
+        ("photo", "3d"),
+        ("collage", "zoom-out"),
+        ("swap", "slide"),
+        ("clip", "collage"),
+        ("pick", "zoom-in"),
+        ("photo", "3d"),
+    ]
+
+    def __init__(self, source=None):
+        """source: for the showcase, a function giving the frame's own photos (paths);
+        otherwise the bundled samples."""
+        self.source = source
+        self.script = self.SHOWCASE_SCRIPT if source else self.SCRIPT
+        self.samples = samples() if source is None else []
         self._order: list[Sample] = []
         self._card = 0
         self._step = 0
@@ -177,10 +203,18 @@ class Demo:
         self.collage: list[Sample] | None = None  # the collage on screen (or just before the photo on screen)
 
     def available(self) -> bool:
+        if self.source is not None and len(self.samples) < 3:
+            self.refresh()
         return len(self.samples) >= 3
+
+    def refresh(self) -> None:
+        """The showcase: pick up the frame's photos as they are now."""
+        if self.source is not None:
+            self.samples = [Sample(p, p.stem, "", "", (1, 1), own=True) for p in self.source()]
 
     def _next_sample(self, skip: set | None = None) -> Sample:
         if not self._order:
+            self.refresh()
             self._order = random.sample(self.samples, len(self.samples))
         for i, s in enumerate(self._order):
             if not skip or s.path not in skip:
@@ -205,13 +239,19 @@ class Demo:
             self.photo, self.collage = None, list(item)
         elif kind == "swap":
             self.collage[item[0]] = item[1]
+        elif kind == "clip":
+            pass  # the collage stays (the clip plays in one of its spaces)
         else:
             self.photo = self.collage = None
         return step
 
     def _make(self) -> tuple[str, object, int, str]:
-        kind, how = self.SCRIPT[self._step % len(self.SCRIPT)]
+        kind, how = self.script[self._step % len(self.script)]
         self._step += 1
+        if kind == "clip":
+            if self.collage and not self.photo:
+                return "clip", None, COLLAGE_SECONDS, how
+            return self._make()  # no collage on screen: on to the next step
         if kind == "card":
             c = CARDS[self._card % len(CARDS)]
             self._card += 1

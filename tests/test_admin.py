@@ -358,3 +358,27 @@ def test_other_websites_cant_show_the_page(env):
     # the live view has no controls, so a Home Assistant dashboard can show it
     r = client.get("/live")
     assert "X-Frame-Options" not in r.headers and "Content-Security-Policy" not in r.headers
+
+
+def test_shut_down_from_the_page_needs_the_admin_unlock(env, monkeypatch):
+    import threading
+    import time
+    from adminhelp import unlock
+
+    frame = env[0]
+    client, _ = make(env)
+    ran, cards = [], []
+    monkeypatch.setattr("photoframe.web.shutil.which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr("photoframe.web.subprocess.run",
+                        lambda cmd, **kw: ran.append(cmd) or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(frame, "show_power_card", lambda restarting: cards.append(restarting))
+    monkeypatch.setattr("photoframe.web.time.sleep", lambda s: None)
+    assert client.post("/api/maintenance/shutdown").status_code in (401, 403)
+    assert ran == []
+    unlock(client, frame)
+    r = client.post("/api/maintenance/shutdown")
+    assert r.status_code == 200
+    end = time.time() + 2
+    while not ran and time.time() < end:
+        time.sleep(0.02)
+    assert ran == [["systemctl", "poweroff"]] and cards == [False]  # the "Shutting down…" screen first

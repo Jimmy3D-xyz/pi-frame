@@ -200,19 +200,18 @@ photo count, history or backups.
 
 ## Showcase
 
-Your own photos and videos, going quickly through everything the frame can
-do: every slideshow style in turn (Classic, Story, Spotlight and Living
-collage), every kind of change between pictures, and video moments. It's
-handy for showing the frame off, or trying out what each style looks like
-with your photos.
+Like demo mode, but with your own photos and videos, and without the slides
+about the frame. It runs the same sequence: photos with 3D turns between
+them, a photo shrinking into a collage, photos sliding into the collage, a
+short video clip playing in one of its spaces (with the rest of the collage
+around it), and one photo growing out to fill the screen again. Photos stay
+about 20 seconds, collages about 14, and each swap about 9.
 
 - **Maintenance → This frame → Showcase** (an admin option) switches it on.
-- While it's on: photos change every 6 seconds (collages every 10), each style shows one round and hands over to
-  the next, an 8-second video clip plays every minute (in a space of the
-  collage when one is showing), and videos that come up in the slideshow
-  play for 12 seconds at most.
-- Your slideshow settings aren't changed: the Slideshow tab still shows
-  them, and they're back in charge as soon as you switch the showcase off.
+- The clips are as long as your video-moment length (Slideshow → Video
+  moments). Without videos on the frame, the clips are left out.
+- Your slideshow settings aren't changed, and take over again as soon as
+  you switch the showcase off. Video moments wait while it runs.
 - Demo mode (the sample photos) takes priority if both are on.
 
 ## Seeing what's on the frame

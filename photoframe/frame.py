@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from . import fetcher, render, screens
 from .network import HOTSPOT_IP, frame_urls
-from .config import SHOWCASE_CLASSIC_ROUND, SHOWCASE_CLASSIC_SECONDS, ConfigStore
+from .config import ConfigStore
 from .cron import CronError, next_fire, parse_rules
 from .display import BaseDisplay, FileDisplay, HeadlessDisplay
 from .storage import Storage, timestamp_name
@@ -114,6 +114,8 @@ class Frame:
         self._full_cache: tuple | None = None
         self._story: dict | None = None  # current collage + its photos (story/spotlight styles)
         self.demo = demo.Demo()  # samples for demo (shop) mode
+        # the showcase: the demo's sequence with the frame's own photos
+        self.showcase_demo = demo.Demo(source=lambda: [p for p in self.storage.rotation_pool() if not is_video(p)])
         self._demo_due: float | None = None
         self._step_due: float | None = None
         self._next_clip: float | None = None
@@ -208,7 +210,7 @@ class Frame:
 
     def _can(self, what: str) -> bool:
         """Can a zoom/slide ("moves") or a 3D turn ("3d") be used now?"""
-        eff = self.effects(self.demo_active())
+        eff = self.effects(self._script() is not None)
         if what == "3d":
             # 3D frames are drawn ahead, undimmed: not while the picture is darkened for the night
             return eff == "all" and (self.monitor is None or self.monitor.software_level >= 0.999)
@@ -412,7 +414,7 @@ class Frame:
             if self.player.playing:
                 self.player.stop()  # the video's thread then moves on to the next photo
                 return True, "Stopped the video"
-            if self.demo_active():
+            if self._script() is not None:
                 return self._demo_step()
             if self.cfg.get("rotation_mode") == "url":
                 return self._rotate_url()
@@ -445,7 +447,10 @@ class Frame:
         return not any(self.storage.images(a["name"]) for a in self.storage.albums())
 
     def _demo_step(self) -> tuple[bool, str]:
-        kind, item, secs, how = self.demo.peek()
+        d = self._script() or self.demo
+        own = d is not self.demo  # the showcase: the frame's own photos, no sample credits
+        what = "showcase" if own else "demo"
+        kind, item, secs, how = d.peek()
         turn = self._turn if how == "3d" and kind == "photo" and self._turn is not None else None
         if turn is not None and turn.key == (item.path, self._shown) and not turn.ready() and turn.error is None:
             # the 3D turn is still being drawn: the demo waits for it (up to half a minute)
@@ -453,9 +458,9 @@ class Frame:
                 self._demo_wait = time.time()
             if time.time() - self._demo_wait < 30:
                 self._demo_due = time.time() + 1
-                return True, "demo: waiting for the 3D turn"
+                return True, f"{what}: waiting for the 3D turn"
         self._demo_wait = None
-        kind, item, secs, how = self.demo.next()
+        kind, item, secs, how = d.next()
         view, logical = self._demo_view or {}, self.logical
         scale = self.cfg.processing.get("scaleMode", "fit")
         if kind == "photo":
@@ -469,7 +474,8 @@ class Frame:
                 box = view["boxes"][item.path]
                 move = {"kind": "zoom-in", "src": motion.tile_source(img.size, box, logical, scale),
                         "dst": motion.box_rect(box)}
-            self._present([img], {"source": "demo", "filepath": f"Sample: {item.title}"}, None, caption=item.caption,
+            self._present([img], {"source": what, "filepath": item.path.name if own else f"Sample: {item.title}"}, None,
+                          caption=item.caption or None,
                           move=move, composed=composed)
             self._demo_view = {"kind": "photo", "path": item.path, "size": img.size}
         elif kind in ("collage", "swap"):
@@ -494,26 +500,40 @@ class Frame:
                 view["boxes"].pop(old, None)
                 view["boxes"][sample.path], view["order"][space], view["base"] = box, sample.path, base
                 move = {"kind": "slide", "rect": motion.box_rect(box)}
-            names = [s.title.split(",")[0] for s in self.demo.collage[:2]]
-            self._present([base], {"source": "demo", "filepath": f"Sample collage of {len(self.demo.collage)}"}, None,
-                          caption="Collage style · " + ", ".join(names) + "…", move=move, composed=base)
+            names = [s.title.split(",")[0] for s in d.collage[:2]]
+            label = f"Collage of {len(d.collage)}" if own else f"Sample collage of {len(d.collage)}"
+            self._present([base], {"source": what, "filepath": label}, None,
+                          caption=None if own else "Collage style · " + ", ".join(names) + "…", move=move, composed=base)
             self._demo_view = view
+        elif kind == "clip":
+            # a short video clip in one of the collage's spaces, the rest of it around
+            videos = [p for p in self.storage.rotation_pool(videos=True) if is_video(p)]
+            msg = None
+            if view.get("kind") == "collage" and videos and self.display.screen_on:
+                try:
+                    msg = self._video_in_collage(videos, view["base"], view["list"], clip=True, chain=False)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("couldn't play a clip in the showcase: %s", e)
+            if not msg:
+                return self._demo_step()  # no videos: on to the next step
+            self._demo_due = time.time() + secs
+            return True, f"{what}: {msg[0].lower() + msg[1:]}"
         else:
             title, text, with_qr = item
-            backdrop = Image.open(random.choice(self.demo.samples).path)
+            backdrop = Image.open(random.choice(d.samples).path)
             self._show_card(demo.info_card(logical, title, text, frame_urls()[0] if with_qr else None, backdrop),
                             "demo", fade=self.cfg.get("transition_ms") if self.cfg.get("transition") == "fade" else 0)
             self.state["current"] = {"source": "demo", "filepath": f"About: {title}", "shown_at": int(time.time())}
             self._demo_view = None
         self._demo_due = time.time() + secs
         # the next step is a 3D turn: start drawing it now
-        nk, nitem, _secs, nhow = self.demo.peek()
+        nk, nitem, _secs, nhow = d.peek()
         if nk == "photo" and nhow == "3d":
             proc = dict(self.cfg.processing)
             self._prepare_turn(nitem.path, lambda p=nitem.path: render.compose(
                 [render.open_image(p, logical)], logical, proc.get("scaleMode", "fit"), proc.get("backgroundColor", "blur")),
                 mix=False)
-        return True, f"demo: {kind}" + (f" ({how})" if how != "fade" else "")
+        return True, f"{what}: {kind}" + (f" ({how})" if how != "fade" else "")
 
     # ---------- slideshow styles ----------
     def styles(self) -> list[str]:
@@ -543,16 +563,14 @@ class Frame:
             return st is None or st["i"] >= len(st["steps"]) - 1
         if self._style == "living":
             lv = self._living
-            rounds = 1 if self.showcase() else 2  # the showcase moves on after one pass
-            return lv is None or (lv["swaps"] >= rounds * len(lv["photos"]) and lv.get("spot") is None)
-        round_ = SHOWCASE_CLASSIC_ROUND if self.showcase() else self.CLASSIC_ROUND
-        return not every_round or self._style_steps >= round_
+            return lv is None or (lv["swaps"] >= 2 * len(lv["photos"]) and lv.get("spot") is None)
+        return not every_round or self._style_steps >= self.CLASSIC_ROUND
 
     def next_set(self) -> tuple[bool, str]:
         """Skip the rest of this round: a new collage and its photos, a new living collage
         layout, or (with styles taking turns) the next style."""
         with self._rotate_lock:
-            if self.demo_active() or self.cfg.get("rotation_mode") != "storage" or self.player.playing \
+            if self._script() is not None or self.cfg.get("rotation_mode") != "storage" or self.player.playing \
                     or self.notice in ("wifi", "update", "power"):
                 pass
             else:
@@ -580,15 +598,23 @@ class Frame:
         log.info("slideshow style: %s now", self._style)
 
     def showcase(self) -> bool:
-        """Showcase: the frame's own photos and videos, quickly through every style."""
+        """Showcase: demo mode's sequence with the frame's own photos and videos."""
         return bool(self.cfg.get("showcase_mode")) and not self.demo_active() \
-            and self.cfg.get("rotation_mode") == "storage"
+            and self.cfg.get("rotation_mode") == "storage" and self.showcase_demo.available()
+
+    def _script(self):
+        """The scripted sequence running now: demo mode's samples, the showcase, or None."""
+        if self.demo_active():
+            return self.demo
+        if self.showcase():
+            return self.showcase_demo
+        return None
 
     def showcase_switched(self) -> None:
-        """Showcase switched on or off: start afresh in the styles now in effect, now."""
-        with self._rotate_lock:
-            self._next_clip = None
-            self._reschedule = True
+        """Showcase switched on or off: start it (or the usual slideshow) straight away."""
+        self.showcase_demo = demo.Demo(source=self.showcase_demo.source)
+        self._demo_due = None
+        self._demo_view = None
         self.reset_story()
         threading.Thread(target=self.rotate, name="showcase-switch", daemon=True).start()
 
@@ -1734,8 +1760,9 @@ class Frame:
                 if want and self.cfg.get("auto_rotate"):
                     threading.Thread(target=self.rotate, daemon=True).start()
 
-            # Video moments: their own timer, never while a video plays
-            every = self.cfg.get("clip_every_minutes")
+            # Video moments: their own timer, never while a video plays (the showcase
+            # has clips of its own)
+            every = self.cfg.get("clip_every_minutes") if self._script() is None else 0
             if not every:
                 self._next_clip = None
             elif self._next_clip is None:
@@ -1745,17 +1772,20 @@ class Frame:
                 self._next_clip = now + (every * 60 if ok else 120)
                 log.info("video moment: %s", msg)
 
-            # Demo mode: its own quicker timer
-            if self.demo_active() and self.notice not in ("wifi", "update", "power", "reset", "welcome"):
+            # Demo mode and the showcase: their own quicker timer
+            if self._script() is not None and self.notice not in ("wifi", "update", "power", "reset", "welcome"):
                 if self._demo_due is None:
                     self._demo_due = now + 5
                 self.next_rotation = self._demo_due
                 if now >= self._demo_due - 0.5:
                     # due again shortly whatever happens; a step that runs sets its own time
-                    self._demo_due = now + (30 if self.player.playing or not self.display.screen_on else demo.PHOTO_SECONDS)
+                    # (a clip playing: check again shortly, so the sequence carries on when it ends)
+                    self._demo_due = now + (2 if self.player.playing else 30 if not self.display.screen_on
+                                            else demo.PHOTO_SECONDS)
                     if not (self.player.playing or not self.display.screen_on):
                         try:
-                            self.rotate()
+                            _ok, msg = self.rotate()
+                            log.info("%s", msg)
                         except Exception:  # noqa: BLE001
                             log.exception("demo step")
                     continue
@@ -1764,13 +1794,10 @@ class Frame:
                 continue
             self._demo_due = None
 
-            # Story / spotlight styles: each step sets its own timer (and Classic during
-            # the showcase, whose photos change every few seconds)
-            showcase_classic = self.showcase() and not self.story_style()
-            if (self.story_style() or showcase_classic) and self.cfg.get("auto_rotate"):
+            # Story / spotlight styles: each step sets its own timer
+            if self.story_style() and self.cfg.get("auto_rotate"):
                 if self._step_due is None:
-                    # start the first collage shortly after start-up (straight away in the showcase)
-                    self._step_due = now + (2 if self.showcase() else 30)
+                    self._step_due = now + 30  # start the first collage shortly after start-up
                 self.next_rotation = self._step_due
                 if now >= self._step_due - 0.5:
                     if self.player.playing or not self.display.screen_on:
@@ -1780,8 +1807,6 @@ class Frame:
                         log.info("slideshow step: %s", msg)
                         if not ok:
                             self._step_due = now + 60
-                        elif showcase_classic and not self.story_style():
-                            self._step_due = time.time() + SHOWCASE_CLASSIC_SECONDS
                     continue
                 timeout = min(30.0, max(0.2, self._step_due - now))
                 if self._next_clip:

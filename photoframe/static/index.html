@@ -760,10 +760,10 @@
             and NASA pictures) with collages and slides about the frame, like a TV in a shop, instead of your photos.
             A frame with no photos yet shows it by itself until you add some.</small>
           <label class="toggle"><input type="checkbox" name="showcase_mode"> Showcase</label>
-          <small class="note" style="display:block;margin:-.3rem 0 .8rem">Your own photos and videos, going quickly
-            through every slideshow style (Classic, Story, Spotlight and Living collage) with every kind of
-            transition, and a video clip every minute. Your slideshow settings are kept and come back when
-            you switch it off. Demo mode takes priority if both are on.</small>
+          <small class="note" style="display:block;margin:-.3rem 0 .8rem">Like demo mode, but with your own photos
+            and videos and no slides about the frame: 3D turns between photos, a photo shrinking into a collage, photos
+            sliding into it, a video clip playing in one of its spaces, and a photo growing out again. Your slideshow
+            settings are left as they are, for when you switch it off. Demo mode takes priority if both are on.</small>
           <label class="toggle"><input type="checkbox" name="attention_on_screen"> Show a notice on the screen when the frame needs attention</label>
           <small class="note" style="display:block;margin:-.3rem 0 .8rem">A small panel saying to look at Maintenance, when something has needed a person for an hour
               (a failing backup or update, a synced folder that's signed out, the SD card filling up). It doesn't say
@@ -972,6 +972,7 @@
           <a class="btn small" id="m-diag" href="/api/maintenance/diagnostics" style="text-decoration:none">Download diagnostics</a>
           <button type="button" class="btn small" id="m-restart">Restart the frame software</button>
           <button type="button" class="btn small danger" id="m-reboot">Reboot the Pi</button>
+          <button type="button" class="btn small danger" id="m-shutdown">Shut down the Pi</button>
         </div>
         <p class="note">The diagnostics file is plain text with this page's details and recent logs, handy for troubleshooting. Settings are included, but passwords, tokens and keys are removed.</p>
       </div></details></section>
@@ -1971,6 +1972,11 @@ $("#m-restart").onclick = () => {
   act(async () => { await api("/api/maintenance/restart", { method: "POST" }); setTimeout(() => location.reload(), 9000); },
       "Restarting… this page reloads in a few seconds");
 };
+$("#m-shutdown").onclick = () => {
+  if (!confirm("Shut down the Pi? It stays off until it's unplugged and plugged back in.")) return;
+  act(async () => { await api("/api/maintenance/shutdown", { method: "POST" }); },
+      "Shutting down… wait for the Pi's green light to stop flashing before unplugging it");
+};
 $("#m-reboot").onclick = () => {
   if (!confirm("Reboot the Pi? It takes about a minute to come back.")) return;
   act(async () => { await api("/api/maintenance/reboot", { method: "POST" }); }, "Rebooting… give it about a minute, then reload this page");
@@ -2774,7 +2780,7 @@ function foldSummaries(h) {
     ` in ${lib.albums || 0} album${lib.albums === 1 ? "" : "s"}`;
   foldSum("library", by.library && by.library.level !== "ok" ? by.library.text : counts, by.library && by.library.level);
   foldSum("system", `Pi Frame ${h.version}`);
-  foldSum("actions", "Restart, reboot, diagnostics");
+  foldSum("actions", "Restart, reboot, shut down, diagnostics");
   // a card with a problem opens by itself (once; if you close it, it stays closed)
   for (const [slug, x] of Object.entries(by)) {
     if ((x.level === "bad" || x.level === "warn") && !foldAutoOpened.has(slug)) {

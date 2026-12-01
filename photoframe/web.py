@@ -996,6 +996,23 @@ def create_app(frame: Frame) -> Flask:
             return _err(f"couldn't reboot: {(r.stderr or r.stdout).strip()} (re-run install.sh to allow it)", 500)
         return _ok("Rebooting")
 
+    @app.post("/api/maintenance/shutdown")
+    def maintenance_shutdown():
+        """Shut the Pi down safely: a 'Shutting down…' screen, then power off."""
+        if not shutil.which("systemctl"):
+            return _err("shutting down isn't available here", 404)
+        log.warning("shutdown requested from the Maintenance tab")
+
+        def go():
+            frame.show_power_card(restarting=False)
+            time.sleep(1.5)
+            r = subprocess.run(["systemctl", "poweroff"], capture_output=True, text=True, timeout=30)
+            if r.returncode != 0:
+                log.warning("couldn't shut down: %s (re-run install.sh to allow it)", (r.stderr or r.stdout).strip())
+
+        threading.Thread(target=go, name="shutdown", daemon=True).start()
+        return _ok("Shutting down")
+
     # ---------- SSH ----------
     def _ssh_state() -> dict:
         def sysctl(*args) -> str:
