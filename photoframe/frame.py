@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from . import fetcher, render, screens
 from .network import HOTSPOT_IP, frame_urls
-from .config import SHOWCASE_CLASSIC_SECONDS, ConfigStore
+from .config import SHOWCASE_CLASSIC_ROUND, SHOWCASE_CLASSIC_SECONDS, ConfigStore
 from .cron import CronError, next_fire, parse_rules
 from .display import BaseDisplay, FileDisplay, HeadlessDisplay
 from .storage import Storage, timestamp_name
@@ -545,7 +545,8 @@ class Frame:
             lv = self._living
             rounds = 1 if self.showcase() else 2  # the showcase moves on after one pass
             return lv is None or (lv["swaps"] >= rounds * len(lv["photos"]) and lv.get("spot") is None)
-        return not every_round or self._style_steps >= self.CLASSIC_ROUND
+        round_ = SHOWCASE_CLASSIC_ROUND if self.showcase() else self.CLASSIC_ROUND
+        return not every_round or self._style_steps >= round_
 
     def next_set(self) -> tuple[bool, str]:
         """Skip the rest of this round: a new collage and its photos, a new living collage

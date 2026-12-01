@@ -132,18 +132,21 @@ SHOWCASE = {
     "slideshow_styles": ["classic", "story", "spotlight", "living"],
     "style_switch_minutes": 0,  # change style at the end of each round
     "auto_rotate": True,
-    "single_minutes": 0.2,  # 12 s
-    "collage_minutes": 0.33,  # 20 s
-    "living_minutes": 0.2,
+    "single_minutes": 0.1,  # 6 s
+    "collage_minutes": 0.17,  # 10 s
+    "living_minutes": 0.1,
     "living_spotlight": True,
-    "collage_count": 0,
+    "collage_count": 4,
+    "transition": "fade",
+    "transition_ms": 1200,  # quick changes, so the pictures get most of the time
     "transition_effects": "all",
     "video_enabled": True,
-    "clip_every_minutes": 1.5,
-    "clip_seconds": 10,
-    "video_max_seconds": 20,  # videos that come up in the slideshow play 20 s at most
+    "clip_every_minutes": 1,
+    "clip_seconds": 8,
+    "video_max_seconds": 12,  # videos that come up in the slideshow play 12 s at most
 }
-SHOWCASE_CLASSIC_SECONDS = 12  # Classic's photo time (its usual schedule counts in minutes)
+SHOWCASE_CLASSIC_SECONDS = 6  # Classic's photo time (its usual schedule counts in minutes)
+SHOWCASE_CLASSIC_ROUND = 3  # photos in a round of Classic before the next style
 
 # Firmware defaults (Spectra 6 measured palette). Irrelevant to an LCD but
 # reported so the image server has something sane to read.

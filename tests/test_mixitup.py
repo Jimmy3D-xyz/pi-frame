@@ -500,7 +500,7 @@ def test_showcase_lays_quick_settings_over_the_saved_ones(frame):
     assert frame.showcase()
     assert frame.cfg.get("slideshow_styles") == ["classic", "story", "spotlight", "living"]
     assert frame.cfg.get("living_minutes") == SHOWCASE["living_minutes"]
-    assert frame.cfg.snapshot()["clip_every_minutes"] == 1.5
+    assert frame.cfg.snapshot()["clip_every_minutes"] == 1
     # the saved settings are untouched, and the web page shows them
     assert frame.cfg.public()["living_minutes"] == 5 and frame.cfg.public()["slideshow_styles"] == ["living"]
     frame.cfg.update({"showcase_mode": False})

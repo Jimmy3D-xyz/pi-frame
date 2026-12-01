@@ -207,11 +207,11 @@ handy for showing the frame off, or trying out what each style looks like
 with your photos.
 
 - **Maintenance → This frame → Showcase** (an admin option) switches it on.
-- While it's on: photos change every 12 seconds (collages every 20), each
-  style shows one round and hands over to the next, a 10-second video clip
-  plays every minute and a half (in a space of the collage when one is
-  showing), and videos that come up in the slideshow play for 20 seconds at
-  most.
+- While it's on: photos change every 6 seconds (collages every 10) with
+  quick changes between them, each style shows one round and hands over to
+  the next, an 8-second video clip plays every minute (in a space of the
+  collage when one is showing), and videos that come up in the slideshow
+  play for 12 seconds at most.
 - Your slideshow settings aren't changed: the Slideshow tab still shows
   them, and they're back in charge as soon as you switch the showcase off.
 - Demo mode (the sample photos) takes priority if both are on.
