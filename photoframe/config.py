@@ -137,8 +137,6 @@ SHOWCASE = {
     "living_minutes": 0.1,
     "living_spotlight": True,
     "collage_count": 4,
-    "transition": "fade",
-    "transition_ms": 1200,  # quick changes, so the pictures get most of the time
     "transition_effects": "all",
     "video_enabled": True,
     "clip_every_minutes": 1,
