@@ -3,19 +3,14 @@
 Each version and what it brought, newest first. The full details are in the
 commit messages; releases are on the [Releases](https://github.com/Jimmy3D-xyz/pi-frame/releases) page.
 
-- **0.38.0-beta.13** (2026-12-01, test): The start-up logo is drawn again once the screen driver takes over; updates no longer rebuild the start-up files when the logo hasn't changed.
-- **0.38.0-beta.12** (2026-12-01, test): Showcase runs like demo mode, with your own photos and videos; a Shut down button in Maintenance → Actions.
-- **0.38.0-beta.11** (2026-12-01, test): A quicker showcase.
-- **0.38.0-beta.10** (2026-11-26, test): Showcase: your own photos and videos, quickly through every style.
-- **0.38.0-beta.9** (2026-11-26, test): Video moments play in a space of the collage when one is showing.
-- **0.38.0-beta.8** (2026-11-26, test): The pictures around a video stay on a layer the video player leaves alone.
-- **0.38.0-beta.7** (2026-11-26, test): The log records what the video player does with the screen, to track down the black flash.
-- **0.38.0-beta.6** (2026-11-26, test): The pictures around a video stay on screen while the video player starts.
-- **0.38.0-beta.5** (2026-11-25, test): The web page stays on the tab you were on when it reloads.
-- **0.38.0-beta.4** (2026-11-25, test): No black flash as a video starts: the pictures around it are in place first, and the screen keeps its setting.
-- **0.38.0-beta.3** (2026-11-25, test): Clips go round the collage's spaces; after a video, back to the collage.
-- **0.38.0-beta.2** (2026-11-25, test): A Clip button: a short part of a video, in the collage or full screen.
-- **0.38.0-beta.1** (2026-11-25, test): A Video button: a video plays in a space of the collage, or full screen.
+- **0.38.0** (2026-12-06): Video and Clip buttons, videos playing inside the collage (no black flash), Showcase, Shut down button, start-up logo fixed. In full:
+  - **Video and Clip buttons** next to Next: a video, or short clips one space after another, play inside the collage on screen (full screen otherwise).
+  - **Video moments** play in a space of the collage when one is showing; after a video the frame goes back to the collage.
+  - **No black flash** as a video starts in a collage.
+  - **Showcase** (Maintenance → This frame): like demo mode, with your own photos and videos.
+  - **Shut down the Pi** button in Maintenance → Actions.
+  - **Start-up logo** shows again on screens bigger than 1920 × 1080; updates no longer rebuild the Pi's start-up files unless the logo changed.
+  - The web page stays on its tab when it reloads.
 - **0.37.0** (2026-11-24): A test channel: try new versions on one frame first.
 - **0.36.1** (2026-11-24): No GitHub token at all.
 - **0.36.0** (2026-11-24): Ready to be public: no token needed, one-line installer, MIT licence.

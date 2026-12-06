@@ -451,6 +451,5 @@ client removed during hook handling
 """
     decoder, warnings = video.summarise_mpv(text)
     assert decoder == "hardware (v4l2m2m)" and warnings == []
-    assert video.screen_lines(text) == ["[vo/gpu/drm] Connector name: HDMI-A-1",
-                                        "[vo/gpu/drm] Mode: 2560x1440@59.95 (setting 0)",
-                                        "[vo/gpu] Using DRM plane 91 for drawing"]
+    assert video.screen_lines(text + "[vo/gpu/drm] Selected mode: 2560x1440@59.97Hz\n") == [
+        "[vo/gpu] Using DRM plane 91 for drawing", "[vo/gpu/drm] Selected mode: 2560x1440@59.97Hz"]

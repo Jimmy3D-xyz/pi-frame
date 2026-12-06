@@ -470,15 +470,15 @@ MPV_NOISE = ("libcuda", "cuvid", "nvcuvid", "vdpau", "vaapi", "unsupported hwdec
 
 
 def screen_lines(text: str) -> list[str]:
-    """What mpv says about the screen (its [vo...] messages): the connector, the screen
-    setting it picked and the layers it uses, to see why the screen might blink."""
-    keep = ("mode", "connector", "crtc", "plane", "drm", "format", "vsync", "resolution")
+    """What mpv says about the screen (its [vo...] messages): just the screen setting it
+    picked and the layers it uses (what explained the black flash in 0.38)."""
+    keep = ("selected mode", "plane")
     out = []
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("[vo") and any(k in line.lower() for k in keep):
             out.append(line)
-    return out[:20]
+    return out[:4]
 
 
 def summarise_mpv(text: str) -> tuple[str | None, list[str]]:
