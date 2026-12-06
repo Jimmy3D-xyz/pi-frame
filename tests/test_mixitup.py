@@ -538,3 +538,12 @@ def test_demo_mode_takes_priority_over_the_showcase(frame):
     frame.cfg.update({"showcase_mode": True, "demo_mode": True})
     if frame.demo.available():
         assert not frame.showcase()
+
+
+def test_no_next_change_while_the_screen_is_off(frame):
+    frame.next_rotation = time.time() + 30
+    assert frame.next_change() == frame.next_rotation
+    frame.display.set_power(False)
+    assert frame.next_change() is None
+    r = create_app(frame).test_client().get("/api/status")
+    assert r.get_json()["next_rotation"] is None

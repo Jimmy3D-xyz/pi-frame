@@ -1700,6 +1700,12 @@ class Frame:
             threading.Thread(target=self.rotate, daemon=True).start()
 
     # ---------- screen power ----------
+    def next_change(self) -> float | None:
+        """When the picture next changes, for the page and Home Assistant: none while
+        the screen is off (nothing changes then; the time kept moving on by half a
+        minute, which filled Home Assistant's logbook)."""
+        return self.next_rotation if self.display.screen_on else None
+
     def screen_should_be_on(self, now: float | None = None) -> bool:
         c = self.cfg.snapshot()
         if not c["screen_schedule_enabled"]:

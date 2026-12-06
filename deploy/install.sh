@@ -140,7 +140,19 @@ chown -R photoframe:photoframe "$DATA_DIR"
 
 echo "==> Installing systemd service and mDNS advertisement"
 install -m 644 "$APP_DIR/deploy/pi-photoframe.service" /etc/systemd/system/pi-photoframe.service
-install -m 644 "$APP_DIR/deploy/photoframe.avahi.service" /etc/avahi/services/photoframe.service
+# the advert carries the frame's ID (the same one /api/system-info gives); not in an
+# image being built, where it would be the build machine's (it's added at the first update)
+FRAME_ID=""
+if [ "$IMAGE" != 1 ]; then
+  FRAME_ID=$(cd "$APP_DIR" && python3 -c 'from pathlib import Path; from photoframe.frame import device_id; print(device_id(Path("'"$DATA_DIR"'")))' 2>/dev/null || true)
+fi
+if [ -n "$FRAME_ID" ]; then
+  sed "s/@DEVICE_ID@/$FRAME_ID/" "$APP_DIR/deploy/photoframe.avahi.service" > /etc/avahi/services/photoframe.service
+else
+  grep -v "@DEVICE_ID@" "$APP_DIR/deploy/photoframe.avahi.service" > /etc/avahi/services/photoframe.service
+fi
+chmod 644 /etc/avahi/services/photoframe.service
+[ -f "$DATA_DIR/device_id" ] && chown photoframe:photoframe "$DATA_DIR/device_id" || true
 
 echo "==> Allowing the frame to run its Wi-Fi setup hotspot"
 install -d /etc/polkit-1/rules.d /etc/NetworkManager/dnsmasq-shared.d

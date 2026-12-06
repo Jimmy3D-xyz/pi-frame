@@ -610,7 +610,7 @@ def create_app(frame: Frame) -> Flask:
             {
                 "current": frame.state.get("current"),
                 "screen_on": frame.display.screen_on,
-                "next_rotation": frame.next_rotation,
+                "next_rotation": frame.next_change(),
                 "style_now": frame.active_style(),
                 "motions": bool(getattr(frame.display, "motions", False)),
                 "last_rotation": frame.last_rotation,
@@ -920,7 +920,7 @@ def create_app(frame: Frame) -> Flask:
             "slideshow": {
                 "current": frame.state.get("current"),
                 "last_change": frame.last_rotation or None,
-                "next_change": frame.next_rotation,
+                "next_change": frame.next_change(),
                 "rotation_mode": cfg.get("rotation_mode"),
                 "notice": frame.notice,
                 "playing": str(frame.player.playing.name) if frame.player.playing else None,

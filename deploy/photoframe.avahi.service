@@ -12,5 +12,8 @@
     <port>80</port>
     <txt-record>board=raspberrypi_lcd</txt-record>
     <txt-record>display=rgb</txt-record>
+    <!-- the frame's ID, so Home Assistant can tell a frame it already has without
+         asking it (which a page password would refuse); filled in by install.sh -->
+    <txt-record>id=@DEVICE_ID@</txt-record>
   </service>
 </service-group>
