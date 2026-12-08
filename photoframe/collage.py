@@ -1,4 +1,4 @@
-"""Collages of 3, 4 or 5 photos.
+"""Collages of 1 to 6 photos (a "collage" of one is a photo on the mat).
 
 Layouts are defined for a landscape screen as fractions of the screen
 (x0, y0, x1, y1); for a portrait screen they're turned on their side. For each
@@ -17,6 +17,14 @@ from PIL import Image, ImageOps
 BACKGROUND = (26, 25, 23)  # a dark walnut mat between the photos
 
 LAYOUTS: dict[int, list[list[tuple[float, float, float, float]]]] = {
+    1: [
+        [(0, 0, 1, 1)],                                              # one, on the mat
+    ],
+    2: [
+        [(0, 0, .5, 1), (.5, 0, 1, 1)],                              # side by side
+        [(0, 0, .38, 1), (.38, 0, 1, 1)],                            # one tall, one wide
+        [(0, 0, 1, .5), (0, .5, 1, 1)],                              # one above the other
+    ],
     3: [
         [(0, 0, .62, 1), (.62, 0, 1, .5), (.62, .5, 1, 1)],          # one big, two stacked
         [(0, 0, 1 / 3, 1), (1 / 3, 0, 2 / 3, 1), (2 / 3, 0, 1, 1)],  # three tall
@@ -32,7 +40,16 @@ LAYOUTS: dict[int, list[list[tuple[float, float, float, float]]]] = {
         [(0, 0, .5, .55), (.5, 0, 1, .55), (0, .55, 1 / 3, 1), (1 / 3, .55, 2 / 3, 1), (2 / 3, .55, 1, 1)],
         [(0, 0, 1 / 3, 1), (1 / 3, 0, 2 / 3, .5), (1 / 3, .5, 2 / 3, 1), (2 / 3, 0, 1, .5), (2 / 3, .5, 1, 1)],
     ],
+    6: [
+        [(0, 0, 1 / 3, .5), (1 / 3, 0, 2 / 3, .5), (2 / 3, 0, 1, .5),
+         (0, .5, 1 / 3, 1), (1 / 3, .5, 2 / 3, 1), (2 / 3, .5, 1, 1)],                     # 3 x 2
+        [(0, 0, 2 / 3, 2 / 3), (2 / 3, 0, 1, 1 / 3), (2 / 3, 1 / 3, 1, 2 / 3),
+         (0, 2 / 3, 1 / 3, 1), (1 / 3, 2 / 3, 2 / 3, 1), (2 / 3, 2 / 3, 1, 1)],            # big + 5
+        [(0, 0, 1 / 3, 1), (1 / 3, 0, 2 / 3, .5), (1 / 3, .5, 2 / 3, 1),
+         (2 / 3, 0, 1, 1 / 3), (2 / 3, 1 / 3, 1, 2 / 3), (2 / 3, 2 / 3, 1, 1)],            # one tall + 2 + 3
+    ],
 }
+COUNTS = tuple(sorted(LAYOUTS))  # what "Mix it up" picks from
 
 
 def _cells(layout, size, gap, margin):
@@ -80,7 +97,7 @@ def compose(images: list[Image.Image], size: tuple[int, int]) -> Image.Image:
 def layout(images: list[Image.Image], size: tuple[int, int]) -> tuple[Image.Image, list[tuple[int, int, int, int]]]:
     """The collage, and where each photo went: boxes[i] = (x0, y0, x1, y1) of images[i]."""
     if len(images) not in LAYOUTS:
-        raise ValueError(f"collages take 3, 4 or 5 photos, not {len(images)}")
+        raise ValueError(f"collages take 1 to 6 photos, not {len(images)}")
     boxes, order = plan([im.width / im.height for im in images], size)
     canvas = Image.new("RGB", size, BACKGROUND)
     where = [None] * len(images)

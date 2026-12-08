@@ -3,6 +3,7 @@
 Each version and what it brought, newest first. The full details are in the
 commit messages; releases are on the [Releases](https://github.com/Jimmy3D-xyz/pi-frame/releases) page.
 
+- **0.39.0-beta.1** (2026-12-08, test): Collages of 1 to 6 photos; "Mix it up" picks from all of them.
 - **0.38.1** (2026-12-06): Home Assistant recognises a frame it already has even with a page password (the frame announces its ID); no "next change" while the screen is off (it filled Home Assistant's logbook).
 - **0.38.0** (2026-12-06): Video and Clip buttons, videos playing inside the collage (no black flash), Showcase, Shut down button, start-up logo fixed. In full:
   - **Video and Clip buttons** next to Next: a video, or short clips one space after another, play inside the collage on screen (full screen otherwise).

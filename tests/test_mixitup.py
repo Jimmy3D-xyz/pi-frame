@@ -50,7 +50,7 @@ def test_collage_puts_portrait_photos_in_tall_spaces():
         assert collage.compose(imgs, (1920, 1200)).size == (1920, 1200)
         assert collage.compose(imgs, (1200, 1920)).size == (1200, 1920)  # portrait screen
     with pytest.raises(ValueError):
-        collage.compose([Image.new("RGB", (10, 10))] * 2, (100, 100))
+        collage.compose([Image.new("RGB", (10, 10))] * 7, (100, 100))
 
 
 # ---------------- slideshow styles ----------------
@@ -85,7 +85,7 @@ def test_story_step_timers(frame):
 def test_too_few_photos_falls_back_to_classic(tmp_path, monkeypatch):
     monkeypatch.setattr("photoframe.frame.Frame._notify_ha", lambda *a, **k: None)
     cfg = ConfigStore(tmp_path)
-    cfg.update({"transition": "none", "slideshow_style": "story"})
+    cfg.update({"transition": "none", "slideshow_style": "story", "collage_count": 3})
     f = Frame(cfg, Storage(tmp_path, PANEL), FileDisplay(PANEL, str(tmp_path / "f.png")), tmp_path)
     f.storage.add("Default", "a.jpg", Image.new("RGB", (800, 600)))
     f.storage.add("Default", "b.jpg", Image.new("RGB", (800, 600)))
@@ -95,7 +95,7 @@ def test_too_few_photos_falls_back_to_classic(tmp_path, monkeypatch):
 
 def test_style_settings_validate(frame):
     with pytest.raises(ConfigError):
-        frame.cfg.update({"collage_count": 6})
+        frame.cfg.update({"collage_count": 7})
     with pytest.raises(ConfigError):
         frame.cfg.update({"clip_every_minutes": 7})
     with pytest.raises(ConfigError):
@@ -547,3 +547,24 @@ def test_no_next_change_while_the_screen_is_off(frame):
     assert frame.next_change() is None
     r = create_app(frame).test_client().get("/api/status")
     assert r.get_json()["next_rotation"] is None
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6])
+def test_collages_of_one_to_six(n):
+    """Every count has layouts, and every photo gets a space on the screen."""
+    from photoframe import collage
+    imgs = [Image.new("RGB", (1600, 1200) if i % 2 else (1200, 1600), (30 * i, 80, 120)) for i in range(n)]
+    for size in ((2560, 1440), (1440, 2560)):
+        pic, boxes = collage.layout(imgs, size)
+        assert pic.size == size and len(boxes) == n
+        for x0, y0, x1, y1 in boxes:
+            assert 0 <= x0 < x1 <= size[0] and 0 <= y0 < y1 <= size[1]
+    assert collage.COUNTS == (1, 2, 3, 4, 5, 6)
+
+
+def test_living_collage_of_one_and_of_six(frame):
+    for n in (1, 6):
+        frame.cfg.update({"slideshow_style": "living", "collage_count": n})
+        frame.reset_story()
+        ok, _ = frame.rotate()
+        assert ok and frame._style == "living" and len(frame._living["boxes"]) == n

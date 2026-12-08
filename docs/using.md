@@ -99,7 +99,7 @@ Tap a style's name (not its tick box) to open its settings.
 - **Classic**: one photo at a time. When a photo's shape doesn't suit the
   screen (a portrait photo on a landscape screen), two are shown side by
   side (switch this off in Classic's settings).
-- **Story**: a collage of 3, 4 or 5 photos (or a mix), then each of those
+- **Story**: a collage of 1 to 6 photos (or a mix of those), then each of those
   photos full screen in turn, then a new collage.
 - **Spotlight**: collage, one of its photos, back to the collage, the next
   photo, and so on.

@@ -626,7 +626,7 @@ class Frame:
         self.poke()
 
     def _new_story(self) -> bool:
-        n = self.cfg.get("collage_count") or random.choice((3, 4, 5))
+        n = self.cfg.get("collage_count") or random.choice(collage.COUNTS)
         mode = self.cfg.get("sd_rotation_mode")
         chosen: list[Path] = []
         for _ in range(n * 3):
@@ -636,7 +636,7 @@ class Frame:
             chosen.append(p)
             if len(chosen) == n:
                 break
-        if len(chosen) < 3:
+        if len(chosen) < min(n, 3):
             return False  # too few photos for a collage: classic it is
         self._recent.extend(chosen)
         if self.story_style() == "spotlight":
@@ -814,7 +814,7 @@ class Frame:
         self._turn.rect = (part[0], part[1], part[2] - part[0], part[3] - part[1])
 
     def _living_new(self) -> tuple[bool, str]:
-        n = self.cfg.get("collage_count") or random.choice((3, 4, 5))
+        n = self.cfg.get("collage_count") or random.choice(collage.COUNTS)
         mode = self.cfg.get("sd_rotation_mode")
         chosen: list[Path] = []
         for _ in range(n * 3):
@@ -823,7 +823,7 @@ class Frame:
                 chosen.append(p)
             if len(chosen) == n:
                 break
-        if len(chosen) < 3:
+        if len(chosen) < min(n, 3):
             self._living = None
             return self._rotate_classic()
         self._recent.extend(chosen)
