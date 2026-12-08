@@ -586,7 +586,7 @@ def test_build_up_adds_a_photo_at_every_change_then_a_3d_finish(mframe):
         msgs.append(mframe.rotate()[1])
         wait_turn(mframe)
     assert "starting again" in msgs[0] and [m.endswith(f"{n} photos") for n, m in zip(range(2, 7), msgs[1:6])] == [True] * 5
-    assert "3D finish" in msgs[6]
+    assert "fireworks" in msgs[6]
     kinds = mframe.display.kinds()
     assert kinds[1:6] == ["show"] * 5  # each new photo fades in
     assert kinds[6] == "3d"
@@ -620,3 +620,15 @@ def test_build_up_is_a_round(mframe):
         mframe.rotate()
         seen.append(mframe.active_style())
     assert seen == ["classic"] * 5 + ["buildup"] * 6 + ["classic"] * 2
+
+
+def test_fireworks_start_at_the_collage_and_end_at_the_new_photo():
+    from photoframe import fireworks
+    old, new = photo(320, 180, 1), photo(320, 180, 2)
+    show = fireworks.plan((320, 180), old, seed=4)
+    first, last = fireworks.frame(show, old, new, 0.0), fireworks.frame(show, old, new, 0.99)
+    diff = lambda a, b: np.abs(np.asarray(a, dtype=int) - np.asarray(b, dtype=int)).mean()  # noqa: E731
+    assert diff(first, old) < 3 and diff(last, new) < 6
+    middle = fireworks.frame(show, old, new, 0.5)
+    assert np.asarray(middle).max() > 200  # sparks
+    assert all(b["t"] + b["life"] <= show["seconds"] for b in show["bursts"])  # all gone by the end

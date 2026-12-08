@@ -27,7 +27,7 @@ from PIL import Image, ImageEnhance
 log = logging.getLogger(__name__)
 
 KINDS_3D = ("flip", "tip", "cube")
-NAMES = {"flip": "3D card flip", "tip": "3D tip away", "cube": "3D cube turn"}
+NAMES = {"flip": "3D card flip", "tip": "3D tip away", "cube": "3D cube turn", "fireworks": "Fireworks"}
 BACKDROP = (14, 14, 16)
 FRAME_LONG_SIDE = 1280  # 3D frames are drawn this big; the hardware scales them up
 FRAMES = 78             # the default: 1.3 seconds at 60 a second (frames_for() sets it for the speed chosen)
@@ -273,11 +273,18 @@ class Turn:
                 fw, fh = under.size
             rot = panel_rotation(logical, panel, extra)
             psize = (fh, fw) if rot in (90, 270) else (fw, fh)
+            show = None
+            if self.kind == "fireworks":
+                from . import fireworks
+                show = fireworks.plan((fw, fh), old, seconds=self.ms / 1000)
 
             def one(i):
                 if self._cancel:
                     return b""
-                img = frame_3d(self.kind, old, new, (i + 1) / (n + 1), under=under, at=at)
+                if show is not None:
+                    img = fireworks.frame(show, old, new, (i + 1) / (n + 1))
+                else:
+                    img = frame_3d(self.kind, old, new, (i + 1) / (n + 1), under=under, at=at)
                 if rot:
                     img = img.rotate(-rot, expand=True)
                 return img.tobytes("raw", "BGRX")

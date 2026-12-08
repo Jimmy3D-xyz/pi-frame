@@ -115,9 +115,11 @@ Tap a style's name (not its tick box) to open its settings.
 - **Build-up**: one photo full screen, then two, then three, a photo added
   at every change until there are six. The photos already showing stay
   close to where they were as each new one squeezes in. After six comes the
-  big finish: a slower 3D turn from all six to a single new photo, and it
-  starts again ("Add a photo every" sets the pace, 1 minute to start with).
-  With 3D turns off, the new photo sweeps in over the six instead.
+  big finish: the six dim like dusk falling, fireworks go up and burst in
+  the colours of the photos, ending in a grand finale, and a single new
+  photo comes up through the last falling sparks. Then it starts again
+  ("Add a photo every" sets the pace, 1 minute to start with). With 3D
+  turns off, the new photo sweeps in over the six instead.
 
 With several ticked, the frame changes style after every round, or every
 30 minutes to a day (Take turns), always at the end of a round, never

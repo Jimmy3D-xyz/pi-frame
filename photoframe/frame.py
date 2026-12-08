@@ -20,7 +20,7 @@ from pathlib import Path
 import requests
 from PIL import Image, ImageDraw, ImageOps
 
-from . import fetcher, render, screens
+from . import fetcher, fireworks, render, screens
 from .network import HOTSPOT_IP, frame_urls
 from .config import ConfigStore
 from .cron import CronError, next_fire, parse_rules
@@ -309,7 +309,7 @@ class Frame:
         self._turn_n += 1
         return kind
 
-    def _prepare_turn(self, key, new, mix: bool = True, base_ms: int = 1300) -> None:
+    def _prepare_turn(self, key, new, mix: bool = True) -> None:
         """Start drawing a 3D turn from what's on screen to the next picture (new:
         the logical-size picture, or a function making it)."""
         self._drop_turn()
@@ -318,7 +318,7 @@ class Frame:
         kind = self._next_turn_kind(mix)
         if kind is None:
             return
-        ms = self._motion_ms(base_ms)  # one frame for every screen refresh, however slow it's set
+        ms = self._motion_ms(1300)  # one frame for every screen refresh, however slow it's set
         self._turn = motion.Turn(kind, self.current_full, new, self.logical, self.panel,
                                  self.cfg.get("display_rotation_deg"), key=(key, self._shown), ms=ms,
                                  frames=motion.frames_for(ms, self.logical, self.panel))
@@ -851,8 +851,8 @@ class Frame:
 
     def _build_step(self) -> tuple[bool, str]:
         """Build-up: one photo, then a photo added at every change until there are six,
-        the photos already there staying close to where they were. Then the six turn
-        over in 3D (drawn while they're showing) to a single new photo, and it starts again."""
+        the photos already there staying close to where they were. Then the six
+        give way to fireworks (drawn while they're showing) and a single new photo, and it starts again."""
         bd = self._build
         if bd is not None and not all(p.exists() for p in bd["photos"]):
             bd = self._build = None
@@ -885,16 +885,21 @@ class Frame:
 
     def _build_finale_ahead(self) -> None:
         """With six on screen: choose the photo it starts again with, and draw the big
-        finish now, a slow full-screen 3D turn to it."""
+        finish now: fireworks over the six, and the new photo coming up through them."""
         bd = self._build
         p = self._build_pick(bd["photos"])
         bd["next"] = p
         if p is None:
             return
         logical, proc = self.logical, dict(self.cfg.processing)
-        self._prepare_turn(("build", p), lambda: render.compose(
+        self._drop_turn()
+        if not self._can("3d") or self.current_full is None:
+            return
+        ms = self._motion_ms(int(fireworks.SECONDS * 1000))
+        self._turn = motion.Turn("fireworks", self.current_full, lambda: render.compose(
             [render.open_image(p, logical)], logical, proc.get("scaleMode", "fit"), proc.get("backgroundColor", "blur")),
-            mix=False, base_ms=2000)
+            logical, self.panel, self.cfg.get("display_rotation_deg"), key=(("build", p), self._shown), ms=ms,
+            frames=motion.frames_for(ms, logical, self.panel, rate=40))  # a long show: 40 a second fits in memory
 
     def _build_start(self, finale: bool) -> tuple[bool, str]:
         """A single photo to build up from: after six, with the big finish."""
@@ -909,7 +914,7 @@ class Frame:
         if finale:
             turn = self._take_turn(("build", p))
             if turn is not None:
-                move, composed, how = {"kind": "3d", "turn": turn}, turn.new_full, " (3D finish)"
+                move, composed, how = {"kind": "3d", "turn": turn}, turn.new_full, " (fireworks)"
             else:  # no 3D turn: the photo sweeps in over the six
                 move = {"kind": "slide", "rect": (0, 0, *self.logical), "edge": self._set_edge()}
         self._present([img], {"source": "storage", "filepath": f"{p.parent.name}/{p.name}"}, p,
