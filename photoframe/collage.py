@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import random
 
 from PIL import Image, ImageOps
 
@@ -70,24 +71,49 @@ def _transpose(layout):
     return [(y0, x0, y1, x1) for x0, y0, x1, y1 in layout]
 
 
-def plan(aspects: list[float], size: tuple[int, int]):
-    """Pick the layout and placement whose spaces best fit the photos' shapes.
+def _mirrors(layout) -> list:
+    """The layout and its mirror images (left-right, top-bottom, both), without
+    repeats: a big space can be on either side, the smaller ones above or below."""
+    out, seen = [], set()
+    for fx in (False, True):
+        for fy in (False, True):
+            lay = [((1 - x1, y0, 1 - x0, y1) if fx else (x0, y0, x1, y1)) for x0, y0, x1, y1 in layout]
+            lay = [((x0, 1 - y1, x1, 1 - y0) if fy else (x0, y0, x1, y1)) for x0, y0, x1, y1 in lay]
+            key = frozenset((round(a, 4), round(b, 4), round(c, 4), round(d, 4)) for a, b, c, d in lay)
+            if key not in seen:
+                seen.add(key)
+                out.append(lay)
+    return out
+
+
+def plan(aspects: list[float], size: tuple[int, int], rng: random.Random | None = None):
+    """Pick the layout and placement whose spaces best fit the photos' shapes,
+    trying each layout's mirror images too. Placements that fit as well as the
+    best (within a whisker) are equally good, so one of those is picked at random:
+    the big space isn't always on the left.
     Returns (boxes, order) where order[i] is the photo for box i."""
+    rng = rng or random
     n = len(aspects)
     unit = min(size)
     gap = max(4, int(unit * 0.012))
     portrait = size[1] > size[0]
-    best = None
+    found = []  # (cost, boxes, order)
     for layout in LAYOUTS[n]:
-        lay = _transpose(layout) if portrait else layout
-        boxes = _cells(lay, size, gap, gap)
-        cell_aspects = [(b[2] - b[0]) / max(1, b[3] - b[1]) for b in boxes]
-        for order in itertools.permutations(range(n)):
-            # how much of each photo would be cropped away, summed (log scale)
-            cost = sum(abs(math.log(cell_aspects[i] / aspects[order[i]])) for i in range(n))
-            if best is None or cost < best[0]:
-                best = (cost, boxes, order)
-    return best[1], best[2]
+        for lay in _mirrors(layout):
+            lay = _transpose(lay) if portrait else lay
+            boxes = _cells(lay, size, gap, gap)
+            cell_aspects = [(b[2] - b[0]) / max(1, b[3] - b[1]) for b in boxes]
+            best_here = None
+            for order in itertools.permutations(range(n)):
+                # how much of each photo would be cropped away, summed (log scale)
+                cost = sum(abs(math.log(cell_aspects[i] / aspects[order[i]])) for i in range(n))
+                if best_here is None or cost < best_here[0]:
+                    best_here = (cost, boxes, order)
+            found.append(best_here)
+    best = min(c for c, _, _ in found)
+    ties = [f for f in found if f[0] <= best + 0.01 * n]
+    choice = rng.choice(ties)
+    return choice[1], choice[2]
 
 
 def compose(images: list[Image.Image], size: tuple[int, int]) -> Image.Image:

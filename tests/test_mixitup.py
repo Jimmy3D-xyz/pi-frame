@@ -568,3 +568,22 @@ def test_living_collage_of_one_and_of_six(frame):
         frame.reset_story()
         ok, _ = frame.rotate()
         assert ok and frame._style == "living" and len(frame._living["boxes"]) == n
+
+
+def test_collages_use_mirror_images_too():
+    """The big space isn't always on the left: equally good mirror images are
+    picked at random."""
+    import random
+
+    from photoframe import collage
+    rng = random.Random(1)
+    lefts = set()
+    for _ in range(40):
+        boxes, order = collage.plan([1.5, 1.5, 1.5], (2560, 1440), rng=rng)
+        big = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+        lefts.add(big[0] < 100)
+    assert lefts == {True, False}  # the big one on the left sometimes, on the right other times
+    # and it still fits the photos: a portrait photo still gets a tall space
+    boxes, order = collage.plan([1.5, 0.66, 1.5], (1920, 1200), rng=rng)
+    b = boxes[order.index(1)]
+    assert b[3] - b[1] > b[2] - b[0]
