@@ -91,8 +91,8 @@ any you'd rather leave out.
 
 **Choose how it looks.** On the **Slideshow** tab:
 
-- **Slideshow styles**: Classic (one photo at a time), Story, Spotlight or
-  a Living collage. Tick several to take turns.
+- **Slideshow styles**: Classic (one photo at a time), Story, Spotlight,
+  a Living collage or Build-up. Tick several to take turns.
 - **Changing photos**: how often (every 30 minutes, say) and in what order.
 - **How photos look and change**: fit the whole photo or fill the screen,
   and the transition between photos.

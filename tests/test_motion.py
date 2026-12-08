@@ -577,3 +577,46 @@ def test_turns_in_part_of_the_screen():
         assert np.abs(np.asarray(a.crop((100, 75, 300, 225)), float) - np.asarray(old, float)).mean() < 6
         assert np.abs(np.asarray(z.crop((100, 75, 300, 225)), float) - np.asarray(new, float)).mean() < 6
         assert a.getpixel((5, 5)) == (26, 25, 23)  # around it: what's underneath
+
+
+def test_build_up_adds_a_photo_at_every_change_then_a_3d_finish(mframe):
+    mframe.cfg.update({"slideshow_styles": ["buildup"], "build_minutes": 2})
+    msgs = []
+    for _ in range(7):
+        msgs.append(mframe.rotate()[1])
+        wait_turn(mframe)
+    assert "starting again" in msgs[0] and [m.endswith(f"{n} photos") for n, m in zip(range(2, 7), msgs[1:6])] == [True] * 5
+    assert "3D finish" in msgs[6]
+    kinds = mframe.display.kinds()
+    assert kinds[1:6] == ["show"] * 5  # each new photo fades in
+    assert kinds[6] == "3d"
+    assert len(mframe._build["photos"]) == 1
+    assert 110 <= mframe._step_due - time.time() <= 121
+    # with no 3D, the finish slides in over the six
+    mframe.cfg.update({"transition_effects": "moves"})
+    for _ in range(6):
+        mframe.rotate()
+    assert mframe.display.calls[-1][0] == "new set"
+
+
+def test_build_up_keeps_photos_near_where_they_were(mframe):
+    mframe.cfg.update({"slideshow_styles": ["buildup"], "transition_effects": "fade"})
+    mframe.rotate()
+    for _ in range(5):
+        before = dict(zip(mframe._build["photos"], mframe._build["boxes"]))
+        mframe.rotate()
+        after = dict(zip(mframe._build["photos"], mframe._build["boxes"]))
+        assert set(before) < set(after)
+        if len(before) > 1:  # a photo on its own fills the screen, so anywhere is near it
+            moved = [abs((a[0] + a[2]) - (b[0] + b[2])) / 2 for p, b in before.items() for a in [after[p]]]
+            assert sum(moved) / len(moved) < PANEL[0] * 0.3
+
+
+def test_build_up_is_a_round(mframe):
+    mframe.cfg.update({"slideshow_styles": ["buildup", "classic"], "style_switch_minutes": 0,
+                       "transition_effects": "fade"})
+    seen = []
+    for _ in range(5 + 6 + 2):  # 5 Classic photos, one to six photos, then Classic again
+        mframe.rotate()
+        seen.append(mframe.active_style())
+    assert seen == ["classic"] * 5 + ["buildup"] * 6 + ["classic"] * 2

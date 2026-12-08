@@ -86,11 +86,24 @@ def _mirrors(layout) -> list:
     return out
 
 
-def plan(aspects: list[float], size: tuple[int, int], rng: random.Random | None = None):
+NEAR_WEIGHT = 0.6  # with near: how much keeping a photo where it was counts against its shape fitting
+
+
+def _moved(box, was, unit) -> float:
+    """How far a photo moves and grows or shrinks, going from space was to space box."""
+    dx = (box[0] + box[2] - was[0] - was[2]) / 2
+    dy = (box[1] + box[3] - was[1] - was[3]) / 2
+    area = max(1, (box[2] - box[0]) * (box[3] - box[1])) / max(1, (was[2] - was[0]) * (was[3] - was[1]))
+    return math.hypot(dx, dy) / unit + 0.5 * abs(math.log(area))
+
+
+def plan(aspects: list[float], size: tuple[int, int], rng: random.Random | None = None, near: list | None = None):
     """Pick the layout and placement whose spaces best fit the photos' shapes,
     trying each layout's mirror images too. Placements that fit as well as the
     best (within a whisker) are equally good, so one of those is picked at random:
     the big space isn't always on the left.
+    near: where the first photos are now (pixel boxes, in the order of aspects), for
+    a collage that grows: they stay as close to where they were as they can.
     Returns (boxes, order) where order[i] is the photo for box i."""
     rng = rng or random
     n = len(aspects)
@@ -107,6 +120,9 @@ def plan(aspects: list[float], size: tuple[int, int], rng: random.Random | None 
             for order in itertools.permutations(range(n)):
                 # how much of each photo would be cropped away, summed (log scale)
                 cost = sum(abs(math.log(cell_aspects[i] / aspects[order[i]])) for i in range(n))
+                if near:
+                    cost += NEAR_WEIGHT * sum(_moved(boxes[i], near[order[i]], unit)
+                                              for i in range(n) if order[i] < len(near))
                 if best_here is None or cost < best_here[0]:
                     best_here = (cost, boxes, order)
             found.append(best_here)
@@ -120,11 +136,13 @@ def compose(images: list[Image.Image], size: tuple[int, int]) -> Image.Image:
     return layout(images, size)[0]
 
 
-def layout(images: list[Image.Image], size: tuple[int, int]) -> tuple[Image.Image, list[tuple[int, int, int, int]]]:
-    """The collage, and where each photo went: boxes[i] = (x0, y0, x1, y1) of images[i]."""
+def layout(images: list[Image.Image], size: tuple[int, int],
+           near: list | None = None) -> tuple[Image.Image, list[tuple[int, int, int, int]]]:
+    """The collage, and where each photo went: boxes[i] = (x0, y0, x1, y1) of images[i].
+    near: where the first photos were before (see plan)."""
     if len(images) not in LAYOUTS:
         raise ValueError(f"collages take 1 to 6 photos, not {len(images)}")
-    boxes, order = plan([im.width / im.height for im in images], size)
+    boxes, order = plan([im.width / im.height for im in images], size, near=near)
     canvas = Image.new("RGB", size, BACKGROUND)
     where = [None] * len(images)
     for box, idx in zip(boxes, order):

@@ -3,6 +3,7 @@
 Each version and what it brought, newest first. The full details are in the
 commit messages; releases are on the [Releases](https://github.com/Jimmy3D-xyz/pi-frame/releases) page.
 
+- **0.39.0-beta.3** (2026-12-08, test): A new slideshow style, Build-up: one photo, then a photo added at every change up to six, the others staying close to where they were; then a slower 3D turn to a single photo and it starts again.
 - **0.39.0-beta.2** (2026-12-08, test): Collage layouts also mirrored (the big photo on either side, the small ones above or below), picked at random when they fit equally well.
 - **0.39.0-beta.1** (2026-12-08, test): Collages of 1 to 6 photos; "Mix it up" picks from all of them.
 - **0.38.1** (2026-12-06): Home Assistant recognises a frame it already has even with a page password (the frame announces its ID); no "next change" while the screen is off (it filled Home Assistant's logbook).

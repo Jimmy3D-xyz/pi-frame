@@ -135,6 +135,7 @@ class Frame:
         self._turn_n = 0
         self._queued: Path | None = None  # classic style: the next photo, chosen early for its 3D turn
         self._living: dict | None = None  # living collage style
+        self._build: dict | None = None  # build-up style
         self._style: str | None = None  # the slideshow style showing now (of those ticked)
         self._style_since = 0.0
         self._style_steps = 0  # steps shown in the current style
@@ -308,7 +309,7 @@ class Frame:
         self._turn_n += 1
         return kind
 
-    def _prepare_turn(self, key, new, mix: bool = True) -> None:
+    def _prepare_turn(self, key, new, mix: bool = True, base_ms: int = 1300) -> None:
         """Start drawing a 3D turn from what's on screen to the next picture (new:
         the logical-size picture, or a function making it)."""
         self._drop_turn()
@@ -317,7 +318,7 @@ class Frame:
         kind = self._next_turn_kind(mix)
         if kind is None:
             return
-        ms = self._motion_ms(1300)  # one frame for every screen refresh, however slow it's set
+        ms = self._motion_ms(base_ms)  # one frame for every screen refresh, however slow it's set
         self._turn = motion.Turn(kind, self.current_full, new, self.logical, self.panel,
                                  self.cfg.get("display_rotation_deg"), key=(key, self._shown), ms=ms,
                                  frames=motion.frames_for(ms, self.logical, self.panel))
@@ -548,7 +549,7 @@ class Frame:
 
     def story_style(self) -> str | None:
         style = self.active_style()
-        if style in ("story", "spotlight", "living") and self.cfg.get("rotation_mode") == "storage":
+        if style in ("story", "spotlight", "living", "buildup") and self.cfg.get("rotation_mode") == "storage":
             return style
         return None
 
@@ -564,6 +565,9 @@ class Frame:
         if self._style == "living":
             lv = self._living
             return lv is None or (lv["swaps"] >= 2 * len(lv["photos"]) and lv.get("spot") is None)
+        if self._style == "buildup":
+            bd = self._build
+            return bd is None or len(bd["photos"]) >= self.BUILD_TOP
         return not every_round or self._style_steps >= self.CLASSIC_ROUND
 
     def next_set(self) -> tuple[bool, str]:
@@ -574,7 +578,7 @@ class Frame:
                     or self.notice in ("wifi", "update", "power"):
                 pass
             else:
-                self._story = self._living = None
+                self._story = self._living = self._build = None
                 self._force_switch = True
         ok, msg = self.rotate()
         return ok, msg
@@ -593,7 +597,7 @@ class Frame:
         self._style = styles[(styles.index(self._style) + 1) % len(styles)]
         self._style_since = time.time()
         self._style_steps = 0
-        self._story = self._living = None
+        self._story = self._living = self._build = None
         self._reschedule = True  # classic goes back to the schedule rules
         log.info("slideshow style: %s now", self._style)
 
@@ -621,6 +625,7 @@ class Frame:
     def reset_story(self) -> None:
         self._story = None
         self._living = None
+        self._build = None
         self._style = None  # start again from the first ticked style
         self._step_due = None
         self.poke()
@@ -841,6 +846,79 @@ class Frame:
         self._living_ahead()
         return True, "living collage: new layout"
 
+    # ---------- build-up ----------
+    BUILD_TOP = max(collage.COUNTS)  # it builds up to this many photos, then starts again
+
+    def _build_step(self) -> tuple[bool, str]:
+        """Build-up: one photo, then a photo added at every change until there are six,
+        the photos already there staying close to where they were. Then the six turn
+        over in 3D (drawn while they're showing) to a single new photo, and it starts again."""
+        bd = self._build
+        if bd is not None and not all(p.exists() for p in bd["photos"]):
+            bd = self._build = None
+        if bd is None or len(bd["photos"]) >= self.BUILD_TOP:
+            return self._build_start(finale=bd is not None)
+        p = self._build_pick(bd["photos"])
+        if p is None:
+            return self._build_start(finale=False)
+        photos = bd["photos"] + [p]
+        self._recent.append(p)
+        imgs = [render.open_image(q, self.logical) for q in photos]
+        base, boxes = collage.layout(imgs, self.logical, near=bd["boxes"])
+        self._build = {"photos": photos, "boxes": boxes}
+        self._present([base], {"source": "storage", "filepath": f"Build-up: {p.parent.name}/{p.name}"},
+                      self._cache_image(base), composed=base)
+        self._collage_shown = (base, list(boxes), self._shown)
+        self._step_due = time.time() + self.cfg.get("build_minutes") * 60
+        if len(photos) >= self.BUILD_TOP:
+            self._build_finale_ahead()
+        return True, f"build-up: {len(photos)} photos"
+
+    def _build_pick(self, exclude: list[Path]) -> Path | None:
+        mode = self.cfg.get("sd_rotation_mode")
+        for recent in (set(self._recent), set()):  # not one shown lately, if there is one
+            for _ in range(4):
+                p = self.storage.pick(mode, recent | set(exclude), videos=False)
+                if p is not None and p not in exclude:
+                    return p
+        return None
+
+    def _build_finale_ahead(self) -> None:
+        """With six on screen: choose the photo it starts again with, and draw the big
+        finish now, a slow full-screen 3D turn to it."""
+        bd = self._build
+        p = self._build_pick(bd["photos"])
+        bd["next"] = p
+        if p is None:
+            return
+        logical, proc = self.logical, dict(self.cfg.processing)
+        self._prepare_turn(("build", p), lambda: render.compose(
+            [render.open_image(p, logical)], logical, proc.get("scaleMode", "fit"), proc.get("backgroundColor", "blur")),
+            mix=False, base_ms=2000)
+
+    def _build_start(self, finale: bool) -> tuple[bool, str]:
+        """A single photo to build up from: after six, with the big finish."""
+        nxt = (self._build or {}).get("next")
+        p = nxt if finale and nxt is not None and nxt.exists() else self._build_pick([])
+        if p is None:
+            self._build = None
+            return self._rotate_classic()
+        self._recent.append(p)
+        img = render.open_image(p, self.logical)
+        move, composed, how = self._new_set_move(), None, ""
+        if finale:
+            turn = self._take_turn(("build", p))
+            if turn is not None:
+                move, composed, how = {"kind": "3d", "turn": turn}, turn.new_full, " (3D finish)"
+            else:  # no 3D turn: the photo sweeps in over the six
+                move = {"kind": "slide", "rect": (0, 0, *self.logical), "edge": self._set_edge()}
+        self._present([img], {"source": "storage", "filepath": f"{p.parent.name}/{p.name}"}, p,
+                      move=move, composed=composed)
+        W, H = self.logical
+        self._build = {"photos": [p], "boxes": [(0, 0, W, H)]}
+        self._step_due = time.time() + self.cfg.get("build_minutes") * 60
+        return True, f"build-up: starting again with {p.name}{how}"
+
     # ---------- the Video button ----------
     def video_now(self, clip: bool = False) -> tuple[bool, str]:
         """The Video button: a video from the frame. With a collage on screen it plays in the
@@ -983,6 +1061,9 @@ class Frame:
                 self._collage_shown = (base, list(boxes), self._shown)
                 if self._style == "living" and self._living is not None:
                     self._living_ahead()
+                if self._style == "buildup" and self._build is not None \
+                        and len(self._build["photos"]) >= self.BUILD_TOP:
+                    self._build_finale_ahead()
 
         threading.Thread(target=run, name="video", daemon=True).start()
         if clip and not chain:
@@ -1042,6 +1123,8 @@ class Frame:
         style = self.story_style()
         if style == "living":
             return self._living_step()
+        if style == "buildup":
+            return self._build_step()
         if style:
             return self._story_step()
         return self._rotate_classic()

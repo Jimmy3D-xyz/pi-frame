@@ -77,7 +77,7 @@ another space, from a different video when there is one, until every space
 has had a clip; then the collage carries on. **Stop video** ends the run.
 With no collage on screen, it plays one clip full screen.
 
-After any video in a collage style (Story, Spotlight or Living collage),
+After any video in a collage style (Story, Spotlight, Living collage or Build-up),
 the frame goes back to the picture that was on screen before it.
 
 **Sound** is off by default. When on, it goes to the HDMI port the monitor
@@ -112,22 +112,29 @@ Tap a style's name (not its tick box) to open its settings.
   sliding in. After
   every few swaps, one of its photos grows out of its spot to fill the
   screen for a while, then shrinks back (this can be switched off).
+- **Build-up**: one photo full screen, then two, then three, a photo added
+  at every change until there are six. The photos already showing stay
+  close to where they were as each new one squeezes in. After six comes the
+  big finish: a slower 3D turn from all six to a single new photo, and it
+  starts again ("Add a photo every" sets the pace, 1 minute to start with).
+  With 3D turns off, the new photo sweeps in over the six instead.
 
 With several ticked, the frame changes style after every round, or every
 30 minutes to a day (Take turns), always at the end of a round, never
 half-way through one. A round is one story, one Spotlight collage and its
-photos, a living collage's layout (until every spot has changed twice), or
-5 Classic photos. The web page says which style is showing.
+photos, a living collage's layout (until every spot has changed twice), a
+Build-up from one photo to six, or 5 Classic photos. The web page says which style is showing.
 
 Story and Spotlight share their collage and photo times (e.g. 5 and 10
-minutes); Living collage has its own swap time (5 minutes to start with).
+minutes); Living collage has its own swap time (5 minutes to start with)
+and Build-up its own time between photos (1 minute).
 Collages put portrait photos in tall spaces and suit both screen shapes.
-Story, Spotlight and Living collage use photos stored on the frame.
+Story, Spotlight, Living collage and Build-up use photos stored on the frame.
 
 **Next** moves on one step: the next photo, collage or swap. **New set**
 (next to it on the web page, or hold the Next button for a second) skips
 the rest of the round: a new collage and its photos, a new living collage
-layout, or the next style when several take turns. A new set either
+layout, starting a Build-up again, or the next style when several take turns. A new set either
 fades in or slides in over the old one (from a different side each time). **3D** does the same as New set (with
 Classic, the next photo), but with a 3D turn (card flip, tip away and cube
 in turn), drawn there and then: it plays after a few seconds (longer at
