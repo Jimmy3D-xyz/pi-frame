@@ -20,7 +20,7 @@ from pathlib import Path
 import requests
 from PIL import Image, ImageDraw, ImageOps
 
-from . import fetcher, fireworks, render, screens
+from . import fetcher, finales, render, screens
 from .network import HOTSPOT_IP, frame_urls
 from .config import ConfigStore
 from .cron import CronError, next_fire, parse_rules
@@ -136,6 +136,8 @@ class Frame:
         self._queued: Path | None = None  # classic style: the next photo, chosen early for its 3D turn
         self._living: dict | None = None  # living collage style
         self._build: dict | None = None  # build-up style
+        self._finales: list[str] = []  # build-up's finishes still to come this time round
+        self._finale_last: str | None = None
         self._style: str | None = None  # the slideshow style showing now (of those ticked)
         self._style_since = 0.0
         self._style_steps = 0  # steps shown in the current style
@@ -852,7 +854,7 @@ class Frame:
     def _build_step(self) -> tuple[bool, str]:
         """Build-up: one photo, then a photo added at every change until there are six,
         the photos already there staying close to where they were. Then the six
-        give way to fireworks (drawn while they're showing) and a single new photo, and it starts again."""
+        give way to a big finish (drawn while they're showing) and a single new photo, and it starts again."""
         bd = self._build
         if bd is not None and not all(p.exists() for p in bd["photos"]):
             bd = self._build = None
@@ -885,21 +887,35 @@ class Frame:
 
     def _build_finale_ahead(self) -> None:
         """With six on screen: choose the photo it starts again with, and draw the big
-        finish now: fireworks over the six, and the new photo coming up through them."""
+        finish to it now (the finishes take turns; see finales.py)."""
         bd = self._build
-        p = self._build_pick(bd["photos"])
+        p = bd.get("next") if bd.get("next") is not None and bd["next"].exists() else self._build_pick(bd["photos"])
         bd["next"] = p
+        kind = bd.get("finale") or self._next_finale()
+        bd["finale"] = kind
         if p is None:
             return
         logical, proc = self.logical, dict(self.cfg.processing)
         self._drop_turn()
         if not self._can("3d") or self.current_full is None:
             return
-        ms = self._motion_ms(int(fireworks.SECONDS * 1000))
-        self._turn = motion.Turn("fireworks", self.current_full, lambda: render.compose(
+        ms = self._motion_ms(int(finales.SECONDS[kind] * 1000))
+        self._turn = motion.Turn(kind, self.current_full, lambda: render.compose(
             [render.open_image(p, logical)], logical, proc.get("scaleMode", "fit"), proc.get("backgroundColor", "blur")),
             logical, self.panel, self.cfg.get("display_rotation_deg"), key=(("build", p), self._shown), ms=ms,
             frames=motion.frames_for(ms, logical, self.panel, rate=40))  # a long show: 40 a second fits in memory
+
+    def _next_finale(self) -> str:
+        """The finishes take turns: all of them in a shuffled order, then shuffled again,
+        never the same one twice running."""
+        if not self._finales:
+            order = list(finales.KINDS)
+            random.shuffle(order)
+            if order[0] == self._finale_last and len(order) > 1:
+                order[0], order[-1] = order[-1], order[0]
+            self._finales = order
+        self._finale_last = self._finales.pop(0)
+        return self._finale_last
 
     def _build_start(self, finale: bool) -> tuple[bool, str]:
         """A single photo to build up from: after six, with the big finish."""
@@ -914,7 +930,7 @@ class Frame:
         if finale:
             turn = self._take_turn(("build", p))
             if turn is not None:
-                move, composed, how = {"kind": "3d", "turn": turn}, turn.new_full, " (fireworks)"
+                move, composed, how = {"kind": "3d", "turn": turn}, turn.new_full, f" ({finales.NAMES[turn.kind].lower()})"
             else:  # no 3D turn: the photo sweeps in over the six
                 move = {"kind": "slide", "rect": (0, 0, *self.logical), "edge": self._set_edge()}
         self._present([img], {"source": "storage", "filepath": f"{p.parent.name}/{p.name}"}, p,

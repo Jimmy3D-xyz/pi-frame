@@ -27,7 +27,7 @@ from PIL import Image, ImageEnhance
 log = logging.getLogger(__name__)
 
 KINDS_3D = ("flip", "tip", "cube")
-NAMES = {"flip": "3D card flip", "tip": "3D tip away", "cube": "3D cube turn", "fireworks": "Fireworks"}
+NAMES = {"flip": "3D card flip", "tip": "3D tip away", "cube": "3D cube turn"}
 BACKDROP = (14, 14, 16)
 FRAME_LONG_SIDE = 1280  # 3D frames are drawn this big; the hardware scales them up
 FRAMES = 78             # the default: 1.3 seconds at 60 a second (frames_for() sets it for the speed chosen)
@@ -274,15 +274,15 @@ class Turn:
             rot = panel_rotation(logical, panel, extra)
             psize = (fh, fw) if rot in (90, 270) else (fw, fh)
             show = None
-            if self.kind == "fireworks":
-                from . import fireworks
-                show = fireworks.plan((fw, fh), old, seconds=self.ms / 1000)
+            from . import finales
+            if self.kind in finales.KINDS:
+                show = finales.plan(self.kind, (fw, fh), old, new)
 
             def one(i):
                 if self._cancel:
                     return b""
                 if show is not None:
-                    img = fireworks.frame(show, old, new, (i + 1) / (n + 1))
+                    img = finales.frame(show, old, new, (i + 1) / (n + 1))
                 else:
                     img = frame_3d(self.kind, old, new, (i + 1) / (n + 1), under=under, at=at)
                 if rot:
@@ -300,7 +300,7 @@ class Turn:
                 self.frames, self.size = frames, psize
             self.seconds = time.monotonic() - self.started
             log.info("%s drawn ahead for the next picture: %d frames in %.1fs",
-                     NAMES.get(self.kind, self.kind), len(self.frames), self.seconds)
+                     NAMES.get(self.kind) or finales.NAMES.get(self.kind, self.kind), len(self.frames), self.seconds)
         except Exception as e:  # noqa: BLE001
             self.error = str(e)
             log.warning("couldn't draw the 3D %s (%s); it'll be a fade", self.kind, e)

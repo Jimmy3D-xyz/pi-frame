@@ -63,4 +63,7 @@ maintainer pushes to `main` and creates `v*` tags.
   1280 px wide, one frame per screen refresh, capped at a third of free memory.
 - The Pi has no clock battery: the clock hides until timesyncd has synced
   (`overlay.clock_synced`).
+- Build-up's finishes (0.39.0, `finales.py`) are drawn ahead like the 3D
+  turns (`motion.Turn` with a finale kind), each frame from its time alone;
+  they take turns (`frame._next_finale`).
 - Away from home Wi-Fi the photos carry on with the hotspot up (`frame._go_away`).

@@ -586,7 +586,8 @@ def test_build_up_adds_a_photo_at_every_change_then_a_3d_finish(mframe):
         msgs.append(mframe.rotate()[1])
         wait_turn(mframe)
     assert "starting again" in msgs[0] and [m.endswith(f"{n} photos") for n, m in zip(range(2, 7), msgs[1:6])] == [True] * 5
-    assert "fireworks" in msgs[6]
+    from photoframe import finales
+    assert any(f"({name.lower()})" in msgs[6] for name in finales.NAMES.values())
     kinds = mframe.display.kinds()
     assert kinds[1:6] == ["show"] * 5  # each new photo fades in
     assert kinds[6] == "3d"
@@ -622,13 +623,21 @@ def test_build_up_is_a_round(mframe):
     assert seen == ["classic"] * 5 + ["buildup"] * 6 + ["classic"] * 2
 
 
-def test_fireworks_start_at_the_collage_and_end_at_the_new_photo():
-    from photoframe import fireworks
+@pytest.mark.parametrize("kind", ["fireworks", "shatter", "whirlwind", "tiles", "confetti"])
+def test_finishes_start_at_the_collage_and_end_at_the_new_photo(kind):
+    from photoframe import finales
     old, new = photo(320, 180, 1), photo(320, 180, 2)
-    show = fireworks.plan((320, 180), old, seed=4)
-    first, last = fireworks.frame(show, old, new, 0.0), fireworks.frame(show, old, new, 0.99)
+    show = finales.plan(kind, (320, 180), old, new, seed=4)
+    first, last = finales.frame(show, old, new, 0.0), finales.frame(show, old, new, 0.995)
     diff = lambda a, b: np.abs(np.asarray(a, dtype=int) - np.asarray(b, dtype=int)).mean()  # noqa: E731
     assert diff(first, old) < 3 and diff(last, new) < 6
-    middle = fireworks.frame(show, old, new, 0.5)
-    assert np.asarray(middle).max() > 200  # sparks
-    assert all(b["t"] + b["life"] <= show["seconds"] for b in show["bursts"])  # all gone by the end
+    middle = finales.frame(show, old, new, 0.5)
+    assert diff(middle, old) > 5 and diff(middle, new) > 5  # something happening
+
+
+def test_finishes_take_turns(mframe):
+    from photoframe import finales
+    seen = [mframe._next_finale() for _ in range(3 * len(finales.KINDS))]
+    for i in range(0, len(seen), len(finales.KINDS)):
+        assert sorted(seen[i:i + len(finales.KINDS)]) == sorted(finales.KINDS)  # every one, each time round
+    assert all(a != b for a, b in zip(seen, seen[1:]))  # never the same twice running

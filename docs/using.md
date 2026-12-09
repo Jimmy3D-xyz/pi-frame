@@ -115,11 +115,19 @@ Tap a style's name (not its tick box) to open its settings.
 - **Build-up**: one photo full screen, then two, then three, a photo added
   at every change until there are six. The photos already showing stay
   close to where they were as each new one squeezes in. After six comes the
-  big finish: the six dim like dusk falling, fireworks go up and burst in
-  the colours of the photos, ending in a grand finale, and a single new
-  photo comes up through the last falling sparks. Then it starts again
-  ("Add a photo every" sets the pace, 1 minute to start with). With 3D
-  turns off, the new photo sweeps in over the six instead.
+  big finish to a single new photo, and then it starts again ("Add a photo
+  every" sets the pace, 1 minute to start with). The finishes take turns,
+  in a shuffled order, never the same one twice running:
+  - **Fireworks**: the six dim like dusk falling, fireworks burst in the
+    colours of the photos, and the new photo comes up through the sparks.
+  - **Shatter**: the collage cracks like glass and the pieces fall away.
+  - **Whirlwind**: the collage breaks into coloured dots that swirl round
+    and settle into the new photo.
+  - **Tile wave**: little squares flip over in a wave from one corner.
+  - **Confetti**: party poppers fire from the bottom corners and confetti
+    tumbles down over the photos.
+
+  With 3D turns off, the new photo sweeps in over the six instead.
 
 With several ticked, the frame changes style after every round, or every
 30 minutes to a day (Take turns), always at the end of a round, never

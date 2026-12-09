@@ -3,6 +3,7 @@
 Each version and what it brought, newest first. The full details are in the
 commit messages; releases are on the [Releases](https://github.com/Jimmy3D-xyz/pi-frame/releases) page.
 
+- **0.39.0-beta.5** (2026-12-09, test): Build-up's big finishes take turns: Fireworks, Shatter (the collage breaks like glass), Whirlwind (the photos turn into swirling dots), Tile wave and Confetti.
 - **0.39.0-beta.4** (2026-12-08, test): Build-up's big finish is fireworks: the six dim, fireworks burst in the colours of the photos, and the new photo comes up through the falling sparks.
 - **0.39.0-beta.3** (2026-12-08, test): A new slideshow style, Build-up: one photo, then a photo added at every change up to six, the others staying close to where they were; then a slower 3D turn to a single photo and it starts again.
 - **0.39.0-beta.2** (2026-12-08, test): Collage layouts also mirrored (the big photo on either side, the small ones above or below), picked at random when they fit equally well.
