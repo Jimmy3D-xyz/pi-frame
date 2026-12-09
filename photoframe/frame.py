@@ -824,12 +824,13 @@ class Frame:
         n = self.cfg.get("collage_count") or random.choice(collage.COUNTS)
         mode = self.cfg.get("sd_rotation_mode")
         chosen: list[Path] = []
-        for _ in range(n * 3):
-            p = self.storage.pick(mode, set(self._recent) | set(chosen), videos=False)
-            if p is not None and p not in chosen:
-                chosen.append(p)
-            if len(chosen) == n:
-                break
+        for recent in (set(self._recent), set()):  # photos not shown lately, then any (a small library)
+            for _ in range(n * 3):
+                if len(chosen) == n:
+                    break
+                p = self.storage.pick(mode, recent | set(chosen), videos=False)
+                if p is not None and p not in chosen:
+                    chosen.append(p)
         if len(chosen) < min(n, 3):
             self._living = None
             return self._rotate_classic()
