@@ -106,18 +106,23 @@ Tap a style's name (not its tick box) to open its settings.
 - **Spotlight**: collage, one of its photos, back to the collage, the next
   photo, and so on.
 - **Living collage**: a collage where one photo at a time is swapped for
-  another, sliding in like a print laid on a table. After every space has
-  changed twice, a new layout. "Swap a photo every" sets the pace. With 3D
-  turns on, every other swap turns over in 3D in its own space instead of
-  sliding in. After
-  every few swaps, one of its photos grows out of its spot to fill the
-  screen for a while, then shrinks back (this can be switched off).
+  another, sliding in like a print laid on a table. In its card:
+  - **Swap a photo every** sets the pace.
+  - **New layout after each space has changed**: once, twice (to start
+    with), three times, or never (the layout stays).
+  - **Swapped photos turn over in 3D now and then**: with 3D turns on,
+    every other swap turns over in its own space instead of sliding in.
+  - **Now and then, show one of its photos full screen**, and **Full screen
+    after every** 2, 3 (to start with), 5 or 8 swaps: the photo grows out
+    of its spot to fill the screen for a while, then shrinks back.
 - **Build-up**: one photo full screen, then two, then three, a photo added
   at every change until there are six. The photos already showing stay
   close to where they were as each new one squeezes in. After six comes the
-  big finish to a single new photo, and then it starts again ("Add a photo
-  every" sets the pace, 1 minute to start with). The finishes take turns,
-  in a shuffled order, never the same one twice running:
+  big finish to a single new photo, and then it starts again. In its card:
+  **Start with** 1, 2 or 3 photos, **Build up to** 2 to 6 photos, **Add a
+  photo every** (1 minute to start with), and which **Big finishes** to use.
+  The ticked finishes take turns, in a shuffled order, never the same one
+  twice running (with none ticked, the fresh start sweeps in):
   - **Fireworks**: the six dim like dusk falling, fireworks burst in the
     colours of the photos, and the new photo comes up through the sparks.
   - **Shatter**: the collage cracks like glass and the pieces fall away.
@@ -135,6 +140,16 @@ Tap a style's name (not its tick box) to open its settings.
   the screen for a while and goes back. It never goes past six photos. With
   four or more on screen, now and then comes one of Build-up's big finishes
   (likeliest with six), and a fresh start of one, two or three photos.
+  In its card:
+  - **Start with**: a mix of 1 to 3 photos (to start with), or always 1, 2
+    or 3.
+  - **No more than**: 2 to 6 photos. The big finish comes near the most
+    (likeliest when full).
+  - **How often** each kind of change happens (swap a photo, add a photo,
+    take a photo away, one photo full screen, big finish): often,
+    sometimes (to start with), rarely or never.
+  - **Swapped photos turn over in 3D now and then** (shared with Living
+    collage) and the **Big finishes** to use (shared with Build-up).
 
 With several ticked, the frame changes style after every round, or every
 30 minutes to a day (Take turns), always at the end of a round, never

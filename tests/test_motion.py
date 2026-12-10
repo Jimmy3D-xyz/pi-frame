@@ -678,3 +678,56 @@ def test_ever_changing_finish_only_with_four_or_more(mframe):
     mx["photos"] = mx["photos"][:1] * 6
     assert any(mframe._mixed_choose(mx) == "finale" for _ in range(200))
     assert all(mframe._mixed_choose(mx) != "add" for _ in range(200))  # never past six
+
+
+def test_build_up_start_top_and_finishes_can_be_set(mframe):
+    mframe.cfg.update({"slideshow_styles": ["buildup"], "build_start": 2, "build_top": 4, "finales": ["confetti"]})
+    sizes, msgs = [], []
+    for _ in range(7):
+        msgs.append(mframe.rotate()[1])
+        wait_turn(mframe)
+        sizes.append(len(mframe._build["photos"]))
+    assert sizes == [2, 3, 4, 2, 3, 4, 2]
+    assert "(confetti)" in msgs[3] and "(confetti)" in msgs[6]
+    mframe.cfg.update({"finales": []})  # no finishes: the fresh start sweeps in
+    for _ in range(3):
+        msgs.append(mframe.rotate()[1])
+    assert "(sweeping in)" in msgs[-1]
+
+
+def test_ever_changing_how_often_settings(mframe):
+    mframe.cfg.update({"slideshow_styles": ["mixed"], "mixed_start": 3, "mixed_top": 5,
+                       "mixed_add": 0, "mixed_remove": 0, "mixed_spot": 0, "mixed_finale": 0})
+    seen = []
+    for _ in range(15):
+        msg = mframe.rotate()[1]
+        seen.append((len(mframe._mixed["photos"]), msg))
+    assert seen[0][0] == 3 and all(n == 3 for n, _ in seen)  # swaps only
+    assert all("swapped in" in m for _, m in seen[1:])
+    assert mframe._mixed_round_over() or mframe._mixed["steps"] < mframe.MIXED_ROUND
+    mframe.cfg.update({"mixed_add": 3, "mixed_swap": 0})
+    for _ in range(4):
+        mframe.rotate()
+    assert len(mframe._mixed["photos"]) == 5  # added up to the most, no further
+
+
+def test_living_layout_and_spotlight_settings(mframe):
+    mframe.cfg.update({"slideshow_styles": ["living"], "collage_count": 3, "living_layout_swaps": 1,
+                       "living_spotlight": False, "swap_3d": False})
+    msgs = [mframe.rotate()[1] for _ in range(5)]
+    assert msgs[0] == "living collage: new layout" and msgs[4] == "living collage: new layout"  # after 3 swaps
+    assert all("3D" not in m for m in msgs)
+    mframe.cfg.update({"living_layout_swaps": 0, "living_spotlight": True, "living_spot_every": 2})
+    msgs = [mframe.rotate()[1] for _ in range(12)]
+    assert "new layout" not in " ".join(msgs[1:])
+    assert sum("spotlight on" in m for m in msgs) >= 3  # one after every two swaps
+
+
+def test_new_style_settings_are_checked():
+    from photoframe.config import ConfigError, ConfigStore
+    cfg = ConfigStore.__new__(ConfigStore)
+    for bad in ({"build_top": 7}, {"build_start": 0}, {"mixed_start": 4}, {"mixed_add": 4},
+                {"finales": ["sparklers"]}, {"living_spot_every": 4}, {"living_layout_swaps": 5}):
+        with pytest.raises(ConfigError):
+            cfg._validate(bad)
+    assert cfg._validate({"finales": ["confetti", "fireworks"]})["finales"] == ["fireworks", "confetti"]

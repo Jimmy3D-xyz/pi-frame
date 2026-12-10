@@ -567,13 +567,13 @@ class Frame:
             return st is None or st["i"] >= len(st["steps"]) - 1
         if self._style == "living":
             lv = self._living
-            return lv is None or (lv["swaps"] >= 2 * len(lv["photos"]) and lv.get("spot") is None)
+            return lv is None or (lv["swaps"] >= (self.cfg.get("living_layout_swaps") or 2) * len(lv["photos"])
+                                  and lv.get("spot") is None)
         if self._style == "buildup":
             bd = self._build
-            return bd is None or len(bd["photos"]) >= self.BUILD_TOP
+            return bd is None or len(bd["photos"]) >= self._build_top()
         if self._style == "mixed":
-            mx = self._mixed
-            return mx is None or mx.get("next") == "finale"
+            return self._mixed_round_over()
         return not every_round or self._style_steps >= self.CLASSIC_ROUND
 
     def next_set(self) -> tuple[bool, str]:
@@ -726,9 +726,9 @@ class Frame:
             self._step_due = time.time() + self.cfg.get("living_minutes") * 60
             self._living_ahead()
             return True, "living collage: back to the collage"
-        if lv["swaps"] >= 2 * len(lv["photos"]):
+        if self._living_layout_done(lv):
             return self._living_new()
-        if self.cfg.get("living_spotlight") and lv["since_spot"] >= 3:
+        if self.cfg.get("living_spotlight") and lv["since_spot"] >= self.cfg.get("living_spot_every"):
             # now and then, one of its photos grows to fill the screen for a while
             i = lv["last"] if lv.get("last") is not None and random.random() < 0.5 else random.randrange(len(lv["photos"]))
             p, box = lv["photos"][i], lv["boxes"][i]
@@ -767,6 +767,11 @@ class Frame:
         self._living_ahead()
         return True, f"living collage: swapped in {p.name}" + (" (3D)" if turn is not None else "")
 
+    def _living_layout_done(self, lv: dict) -> bool:
+        """Every space has changed as many times as set (0: keep the layout)."""
+        rounds = self.cfg.get("living_layout_swaps")
+        return bool(rounds) and lv["swaps"] >= rounds * len(lv["photos"])
+
     def _living_choose(self, lv: dict):
         """The next space to change, and a photo whose shape suits it."""
         i = lv["order"][lv["swaps"] % len(lv["photos"])]
@@ -795,11 +800,11 @@ class Frame:
         """If the next step is a swap, choose it now and (every other time) draw it turning
         over in 3D, in its own space, in the background."""
         lv = self._living
-        if lv is None or lv.get("spot") is not None or lv["swaps"] >= 2 * len(lv["photos"]):
+        if lv is None or lv.get("spot") is not None or self._living_layout_done(lv):
             return
-        if self.cfg.get("living_spotlight") and lv["since_spot"] >= 3:
+        if self.cfg.get("living_spotlight") and lv["since_spot"] >= self.cfg.get("living_spot_every"):
             return  # a spotlight comes next
-        if not self._can("3d"):
+        if not self._can("3d") or not self.cfg.get("swap_3d"):
             return
         pick = self._living_choose(lv)
         if pick is None:
@@ -862,17 +867,93 @@ class Frame:
         self._living_ahead()
         return True, "living collage: new layout"
 
+    # ---------- a fresh start, through a big finish ----------
+    def _fresh_photos(self, k: int, avoid: list[Path]) -> list[Path]:
+        photos: list[Path] = []
+        for _ in range(k):
+            p = self._build_pick(avoid + photos)
+            if p is not None:
+                photos.append(p)
+        return photos
+
+    def _fresh_ahead(self, state: dict, k: int) -> None:
+        """With a big finish next: choose the fresh start (k photos) and draw the finish to
+        it now, while what's on screen shows. The finishes take turns; see finales.py."""
+        start = state.get("start")
+        if not start or not all(p.exists() for p in start):
+            start = state["start"] = self._fresh_photos(k, state["photos"])
+        if "finale" not in state:
+            state["finale"] = self._next_finale()
+        kind = state["finale"]
+        self._drop_turn()
+        if not start or kind is None or not self._can("3d") or self.current_full is None:
+            return
+        logical, proc = self.logical, dict(self.cfg.processing)
+        laid = state["laid"] = {}
+
+        def new():
+            imgs = [render.open_image(q, logical) for q in start]
+            if len(imgs) == 1:
+                return render.compose(imgs, logical, proc.get("scaleMode", "fit"), proc.get("backgroundColor", "blur"))
+            base, laid["boxes"] = collage.layout(imgs, logical)
+            return base
+
+        ms = self._motion_ms(int(finales.SECONDS[kind] * 1000))
+        self._turn = motion.Turn(kind, self.current_full, new, logical, self.panel,
+                                 self.cfg.get("display_rotation_deg"), key=(("fresh", tuple(start)), self._shown),
+                                 ms=ms, frames=motion.frames_for(ms, logical, self.panel, rate=40))
+
+    def _fresh_show(self, old: dict | None, k: int, finale: bool, label: str) -> tuple[dict, str] | None:
+        """Put a fresh start on screen: after a big finish, the start chosen for it (through the
+        finish if it was drawn, otherwise sweeping in over what was there). Returns the new
+        state (photos, boxes, base) and how it came in, or None with no photos to show."""
+        old = old or {}
+        start = old.get("start") if finale else None
+        if not start or not all(p.exists() for p in start):
+            start = self._fresh_photos(k, list(old.get("photos", [])))
+        if not start:
+            return None
+        self._recent.extend(start)
+        turn = self._take_turn(("fresh", tuple(start))) if finale else None
+        laid = old.get("laid") or {}
+        if turn is not None and len(start) > 1 and "boxes" not in laid:
+            turn = None
+        W, H = self.logical
+        if turn is not None:
+            move, composed, how = {"kind": "3d", "turn": turn}, turn.new_full, finales.NAMES[turn.kind].lower()
+        elif finale:  # no big finish drawn: the fresh start sweeps in over the old
+            move, composed, how = {"kind": "slide", "rect": (0, 0, W, H), "edge": self._set_edge()}, None, "sweeping in"
+        else:
+            move, composed, how = self._new_set_move(), None, ""
+        if len(start) == 1:
+            p = start[0]
+            self._present([render.open_image(p, self.logical)], {"source": "storage", "filepath": f"{p.parent.name}/{p.name}"},
+                          p, move=move, composed=composed)
+            return {"photos": start, "boxes": [(0, 0, W, H)], "base": None}, how
+        if composed is not None:
+            base, boxes = composed, laid["boxes"]
+        else:
+            base, boxes = collage.layout([render.open_image(q, self.logical) for q in start], self.logical)
+        self._present([base], {"source": "storage", "filepath": f"{label} of {len(start)} photos"},
+                      self._cache_image(base), move=move, composed=base)
+        self._collage_shown = (base, list(boxes), self._shown)
+        return {"photos": start, "boxes": boxes, "base": base}, how
+
     # ---------- build-up ----------
-    BUILD_TOP = max(collage.COUNTS)  # it builds up to this many photos, then starts again
+    def _build_top(self) -> int:
+        return self.cfg.get("build_top")
+
+    def _build_first(self) -> int:
+        return max(1, min(self.cfg.get("build_start"), self._build_top() - 1))
 
     def _build_step(self) -> tuple[bool, str]:
-        """Build-up: one photo, then a photo added at every change until there are six,
-        the photos already there staying close to where they were. Then the six
-        give way to a big finish (drawn while they're showing) and a single new photo, and it starts again."""
+        """Build-up: one photo (or two or three), then a photo added at every change until
+        there are six (or as many as set), the photos already there staying close to where
+        they were. Then a big finish (drawn while they're showing) to a fresh start."""
         bd = self._build
         if bd is not None and not all(p.exists() for p in bd["photos"]):
             bd = self._build = None
-        if bd is None or len(bd["photos"]) >= self.BUILD_TOP:
+        if bd is None or len(bd["photos"]) >= self._build_top():
             return self._build_start(finale=bd is not None)
         p = self._build_pick(bd["photos"])
         if p is None:
@@ -881,12 +962,12 @@ class Frame:
         self._recent.append(p)
         imgs = [render.open_image(q, self.logical) for q in photos]
         base, boxes = collage.layout(imgs, self.logical, near=bd["boxes"])
-        self._build = {"photos": photos, "boxes": boxes}
+        self._build = {"photos": photos, "boxes": boxes, "base": base}
         self._present([base], {"source": "storage", "filepath": f"Build-up: {p.parent.name}/{p.name}"},
                       self._cache_image(base), composed=base)
         self._collage_shown = (base, list(boxes), self._shown)
         self._step_due = time.time() + self.cfg.get("build_minutes") * 60
-        if len(photos) >= self.BUILD_TOP:
+        if len(photos) >= self._build_top():
             self._build_finale_ahead()
         return True, f"build-up: {len(photos)} photos"
 
@@ -900,30 +981,31 @@ class Frame:
         return None
 
     def _build_finale_ahead(self) -> None:
-        """With six on screen: choose the photo it starts again with, and draw the big
-        finish to it now (the finishes take turns; see finales.py)."""
-        bd = self._build
-        p = bd.get("next") if bd.get("next") is not None and bd["next"].exists() else self._build_pick(bd["photos"])
-        bd["next"] = p
-        kind = bd.get("finale") or self._next_finale()
-        bd["finale"] = kind
-        if p is None:
-            return
-        logical, proc = self.logical, dict(self.cfg.processing)
-        self._drop_turn()
-        if not self._can("3d") or self.current_full is None:
-            return
-        ms = self._motion_ms(int(finales.SECONDS[kind] * 1000))
-        self._turn = motion.Turn(kind, self.current_full, lambda: render.compose(
-            [render.open_image(p, logical)], logical, proc.get("scaleMode", "fit"), proc.get("backgroundColor", "blur")),
-            logical, self.panel, self.cfg.get("display_rotation_deg"), key=(("build", p), self._shown), ms=ms,
-            frames=motion.frames_for(ms, logical, self.panel, rate=40))  # a long show: 40 a second fits in memory
+        """With all the photos on screen: choose the fresh start and draw the big finish to it."""
+        self._fresh_ahead(self._build, self._build_first())
 
-    def _next_finale(self) -> str:
-        """The finishes take turns: all of them in a shuffled order, then shuffled again,
-        never the same one twice running."""
+    def _build_start(self, finale: bool) -> tuple[bool, str]:
+        """The photos to build up from: after the last step, with the big finish."""
+        got = self._fresh_show(self._build, self._build_first(), finale, "Build-up")
+        if got is None:
+            self._build = None
+            return self._rotate_classic()
+        self._build, how = got
+        self._step_due = time.time() + self.cfg.get("build_minutes") * 60
+        if len(self._build["photos"]) >= self._build_top():
+            self._build_finale_ahead()
+        n = len(self._build["photos"])
+        return True, f"build-up: starting again with {n} photo{'s' if n > 1 else ''}" + (f" ({how})" if how else "")
+
+    def _next_finale(self) -> str | None:
+        """The finishes take turns: all the ticked ones in a shuffled order, then shuffled
+        again, never the same one twice running. None: none ticked."""
+        ticked = [k for k in finales.KINDS if k in self.cfg.get("finales")]
+        self._finales = [k for k in self._finales if k in ticked]
+        if not ticked:
+            return None
         if not self._finales:
-            order = list(finales.KINDS)
+            order = ticked
             random.shuffle(order)
             if order[0] == self._finale_last and len(order) > 1:
                 order[0], order[-1] = order[-1], order[0]
@@ -931,38 +1013,24 @@ class Frame:
         self._finale_last = self._finales.pop(0)
         return self._finale_last
 
-    def _build_start(self, finale: bool) -> tuple[bool, str]:
-        """A single photo to build up from: after six, with the big finish."""
-        nxt = (self._build or {}).get("next")
-        p = nxt if finale and nxt is not None and nxt.exists() else self._build_pick([])
-        if p is None:
-            self._build = None
-            return self._rotate_classic()
-        self._recent.append(p)
-        img = render.open_image(p, self.logical)
-        move, composed, how = self._new_set_move(), None, ""
-        if finale:
-            turn = self._take_turn(("build", p))
-            if turn is not None:
-                move, composed, how = {"kind": "3d", "turn": turn}, turn.new_full, f" ({finales.NAMES[turn.kind].lower()})"
-            else:  # no 3D turn: the photo sweeps in over the six
-                move = {"kind": "slide", "rect": (0, 0, *self.logical), "edge": self._set_edge()}
-        self._present([img], {"source": "storage", "filepath": f"{p.parent.name}/{p.name}"}, p,
-                      move=move, composed=composed)
-        W, H = self.logical
-        self._build = {"photos": [p], "boxes": [(0, 0, W, H)]}
-        self._step_due = time.time() + self.cfg.get("build_minutes") * 60
-        return True, f"build-up: starting again with {p.name}{how}"
-
     # ---------- ever-changing ----------
-    MIXED_START = {1: 4, 2: 4, 3: 3}  # how many photos it starts with, and how likely each is
+    MIXED_START = {1: 4, 2: 4, 3: 3}  # with "a mix": how many photos it starts with, and how likely each is
+    HOW_OFTEN = {0: 0.0, 1: 0.35, 2: 1.0, 3: 2.2}  # never, rarely, sometimes, often
+    MIXED_ROUND = 12  # with no big finishes: a round for taking turns with other styles
+
+    def _mixed_top(self) -> int:
+        return self.cfg.get("mixed_top")
+
+    def _mixed_first(self) -> int:
+        k = self.cfg.get("mixed_start") or random.choices(list(self.MIXED_START), weights=list(self.MIXED_START.values()))[0]
+        return max(1, min(k, self._mixed_top()))
 
     def _mixed_step(self) -> tuple[bool, str]:
         """Ever-changing: a collage that never sits still. At each change a photo is swapped,
-        added or taken away, or one fills the screen for a while and goes back. With four
-        or more, now and then a big finish (as Build-up's) to a fresh start of one, two or
-        three photos. What comes next is chosen a step ahead, so a 3D turn or a big finish
-        can be drawn in the background while this step shows."""
+        added or taken away, or one fills the screen for a while and goes back. Near the
+        most photos it shows, now and then a big finish (as Build-up's) to a fresh start.
+        How often each happens can be set. What comes next is chosen a step ahead, so a 3D
+        turn or a big finish can be drawn in the background while this step shows."""
         mx = self._mixed
         if mx is not None and not all(p.exists() for p in mx["photos"]):
             mx = self._mixed = None
@@ -987,20 +1055,32 @@ class Frame:
         return done
 
     def _mixed_choose(self, mx: dict) -> str:
-        """What happens next: weighted so it mostly grows, with swaps between, the odd photo
-        taken away or in the spotlight, and the bigger it is, the likelier a big finish."""
-        n, last = len(mx["photos"]), mx.get("last")
-        w = {"swap": 3.0}
-        if n < self.BUILD_TOP and last != "remove":
-            w["add"] = 4.0 if n <= 2 else 2.5
+        """What happens next, weighted by the how-often settings: by default it mostly grows,
+        with swaps between, the odd photo taken away or in the spotlight, and the closer to
+        the most photos, the likelier a big finish."""
+        n, last, top = len(mx["photos"]), mx.get("last"), self._mixed_top()
+        often = {k: self.HOW_OFTEN.get(self.cfg.get(f"mixed_{k}"), 1.0) for k in ("swap", "add", "remove", "spot", "finale")}
+        w = {"swap": 3.0 * often["swap"]}
+        if n < top and last != "remove":
+            w["add"] = (4.0 if n <= 2 else 2.5) * often["add"]
         if n >= 2 and last != "add":
-            w["remove"] = 1.2 if n >= 4 else 0.6
-        if n >= 2 and self.cfg.get("living_spotlight") and last not in ("spot", "back"):
-            w["spot"] = 1.2
-        if n >= 4 and mx["steps"] >= 4 and last != "back":
-            w["finale"] = {4: 0.4, 5: 0.9}.get(n, 2.2)
-        kinds = list(w)
+            w["remove"] = (1.2 if n >= 4 else 0.6) * often["remove"]
+        if n >= 2 and last not in ("spot", "back"):
+            w["spot"] = 1.2 * often["spot"]
+        if n >= min(4, top) and mx["steps"] >= 4 and last != "back":
+            w["finale"] = {0: 2.2, 1: 0.9, 2: 0.4}.get(top - n, 0.0) * often["finale"]
+        kinds = [k for k in w if w[k] > 0]
+        if not kinds:  # everything that could happen now is set to never
+            return "add" if n < top else "finale" if often["finale"] else "swap"
         return random.choices(kinds, weights=[w[k] for k in kinds])[0]
+
+    def _mixed_round_over(self) -> bool:
+        mx = self._mixed
+        if mx is None:
+            return True
+        if mx.get("spot") is not None:
+            return False
+        return mx.get("next") == "finale" or (not self.cfg.get("mixed_finale") and mx["steps"] >= self.MIXED_ROUND)
 
     def _mixed_ahead(self) -> None:
         """Choose the next step now, and for a swap or a big finish draw it in the background."""
@@ -1010,8 +1090,8 @@ class Frame:
         what = mx.get("next") or self._mixed_choose(mx)
         mx["next"] = what
         if what == "finale":
-            self._mixed_finale_ahead(mx)
-        elif what == "swap" and len(mx["photos"]) >= 2 and self._can("3d"):
+            self._fresh_ahead(mx, self._mixed_first())
+        elif what == "swap" and len(mx["photos"]) >= 2 and self._can("3d") and self.cfg.get("swap_3d"):
             if mx.get("queued") is None:
                 i = random.choice([j for j in range(len(mx["photos"])) if j != mx.get("swapped")] or [0])
                 p = self._suits(mx["boxes"][i], mx["photos"])
@@ -1039,7 +1119,6 @@ class Frame:
         self._step_due = time.time() + self.cfg.get("mixed_minutes") * 60
         self._mixed_ahead()
         return True, f"ever-changing: {what}, {len(photos)} photo{'s' if len(photos) > 1 else ''}"
-
     def _mixed_swap(self, mx: dict):
         queued, mx["queued"] = mx.get("queued"), None
         n = len(mx["photos"])
@@ -1112,76 +1191,19 @@ class Frame:
         self._mixed_ahead()
         return True, "ever-changing: back to the collage"
 
-    def _mixed_fresh(self, avoid: list[Path]) -> list[Path]:
-        k = random.choices(list(self.MIXED_START), weights=list(self.MIXED_START.values()))[0]
-        photos: list[Path] = []
-        for _ in range(k):
-            p = self._build_pick(avoid + photos)
-            if p is not None:
-                photos.append(p)
-        return photos
-
-    def _mixed_finale_ahead(self, mx: dict) -> None:
-        """Choose the fresh start (one, two or three photos) and draw the big finish to it now."""
-        start = mx.get("start")
-        if not start or not all(p.exists() for p in start):
-            start = mx["start"] = self._mixed_fresh(mx["photos"])
-        kind = mx.get("finale") or self._next_finale()
-        mx["finale"] = kind
-        if not start or not self._can("3d") or self.current_full is None:
-            return
-        logical, proc = self.logical, dict(self.cfg.processing)
-        laid = mx["laid"] = {}
-
-        def new():
-            imgs = [render.open_image(q, logical) for q in start]
-            if len(imgs) == 1:
-                return render.compose(imgs, logical, proc.get("scaleMode", "fit"), proc.get("backgroundColor", "blur"))
-            base, laid["boxes"] = collage.layout(imgs, logical)
-            return base
-
-        self._drop_turn()
-        ms = self._motion_ms(int(finales.SECONDS[kind] * 1000))
-        self._turn = motion.Turn(kind, self.current_full, new, logical, self.panel,
-                                 self.cfg.get("display_rotation_deg"), key=(("mixed", tuple(start)), self._shown),
-                                 ms=ms, frames=motion.frames_for(ms, logical, self.panel, rate=40))
-
     def _mixed_begin(self, finale: bool) -> tuple[bool, str]:
-        """A fresh start of one, two or three photos: after a big finish, or to begin with."""
-        mx = self._mixed or {}
-        start = mx.get("start") if finale else None
-        if not start or not all(p.exists() for p in start):
-            start = self._mixed_fresh(list(mx.get("photos", [])))
-        if not start:
+        """A fresh start: after a big finish, or to begin with."""
+        got = self._fresh_show(self._mixed, self._mixed_first(), finale, "Ever-changing collage")
+        if got is None:
             self._mixed = None
             return self._rotate_classic()
-        self._recent.extend(start)
-        turn = self._take_turn(("mixed", tuple(start))) if finale else None
-        laid = mx.get("laid") or {}
-        self._mixed = mx = {"photos": [], "boxes": [], "base": None, "steps": 0}
-        if turn is None or (len(start) > 1 and "boxes" not in laid):
-            move = self._new_set_move()
-            if finale:  # no big finish drawn: the new start sweeps in over the old
-                move = {"kind": "slide", "rect": (0, 0, *self.logical), "edge": self._set_edge()}
-            ok, msg = self._mixed_show(mx, start, None, move, "a fresh start")
-            return ok, msg
-        name = finales.NAMES[turn.kind].lower()
-        move = {"kind": "3d", "turn": turn}
-        W, H = self.logical
-        if len(start) == 1:
-            p = start[0]
-            mx.update(photos=start, boxes=[(0, 0, W, H)], base=None)
-            self._present([render.open_image(p, self.logical)], {"source": "storage", "filepath": f"{p.parent.name}/{p.name}"},
-                          p, move=move, composed=turn.new_full)
-        else:
-            base = turn.new_full
-            mx.update(photos=start, boxes=laid["boxes"], base=base)
-            self._present([base], {"source": "storage", "filepath": f"Ever-changing collage of {len(start)} photos"},
-                          self._cache_image(base), move=move, composed=base)
-            self._collage_shown = (base, list(laid["boxes"]), self._shown)
+        mx, how = got
+        mx["steps"] = 0
+        self._mixed = mx
         self._step_due = time.time() + self.cfg.get("mixed_minutes") * 60
         self._mixed_ahead()
-        return True, f"ever-changing: a fresh start of {len(start)} ({name})"
+        n = len(mx["photos"])
+        return True, f"ever-changing: a fresh start of {n}" + (f" ({how})" if how else "")
 
     # ---------- the Video button ----------
     def video_now(self, clip: bool = False) -> tuple[bool, str]:
@@ -1328,7 +1350,7 @@ class Frame:
                 if self._style == "mixed" and self._mixed is not None:
                     self._mixed_ahead()
                 if self._style == "buildup" and self._build is not None \
-                        and len(self._build["photos"]) >= self.BUILD_TOP:
+                        and len(self._build["photos"]) >= self._build_top():
                     self._build_finale_ahead()
 
         threading.Thread(target=run, name="video", daemon=True).start()

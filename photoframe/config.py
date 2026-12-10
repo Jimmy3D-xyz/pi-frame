@@ -59,6 +59,20 @@ DEFAULT_CONFIG: dict = {
     "build_minutes": 1,        # build-up: add a photo this often
     "mixed_minutes": 1,        # ever-changing: a change this often
     "living_spotlight": True,  # living collage: now and then, one of its photos full screen, then back
+    "living_spot_every": 3,    # living collage: a photo full screen after this many swaps
+    "living_layout_swaps": 2,  # living collage: a new layout once every space has changed this often; 0 = keep it
+    "swap_3d": True,           # living collage and ever-changing: swapped photos turn over in 3D now and then
+    "build_start": 1,          # build-up: starts with this many photos
+    "build_top": 6,            # build-up: builds up to this many, then the big finish
+    "mixed_start": 0,          # ever-changing: starts with this many photos; 0 = a mix of 1 to 3
+    "mixed_top": 6,            # ever-changing: never more than this many photos
+    # ever-changing: how often each kind of change happens: 0 never, 1 rarely, 2 sometimes, 3 often
+    "mixed_swap": 2,
+    "mixed_add": 2,
+    "mixed_remove": 2,
+    "mixed_spot": 2,
+    "mixed_finale": 2,
+    "finales": ["fireworks", "shatter", "whirlwind", "tiles", "confetti"],  # build-up's and ever-changing's big finishes
     # video moments: a short clip from a random point of a random video
     "clip_every_minutes": 0,   # 0 = off
     "clip_seconds": 20,
@@ -303,6 +317,12 @@ class ConfigStore:
                 clean[key] = sorted(set(val), key=order.index)
                 clean["slideshow_style"] = clean[key][0]
                 continue
+            if key == "finales":
+                kinds = ["fireworks", "shatter", "whirlwind", "tiles", "confetti"]
+                if not isinstance(val, list) or any(v not in kinds for v in val):
+                    raise ConfigError(f"finales must be a list of {kinds}")
+                clean[key] = [k for k in kinds if k in val]
+                continue
             if key == "fun_custom":
                 if not isinstance(val, list):
                     raise ConfigError("fun_custom must be a list of lines")
@@ -363,6 +383,16 @@ class ConfigStore:
                 raise ConfigError("collage_count must be 1 to 6, or 0 (mix)")
             if key in ("collage_minutes", "single_minutes", "living_minutes", "build_minutes", "mixed_minutes") and not 1 <= val <= 240:
                 raise ConfigError(f"{key} must be 1 to 240")
+            if key in ("build_top", "mixed_top") and not 2 <= val <= 6:
+                raise ConfigError(f"{key} must be 2 to 6")
+            if key in ("build_start", "mixed_start") and not (1 if key == "build_start" else 0) <= val <= 3:
+                raise ConfigError(f"{key} must be 1 to 3" + (" (or 0 for a mix)" if key == "mixed_start" else ""))
+            if key in ("mixed_swap", "mixed_add", "mixed_remove", "mixed_spot", "mixed_finale") and not 0 <= val <= 3:
+                raise ConfigError(f"{key} must be 0 (never) to 3 (often)")
+            if key == "living_spot_every" and val not in (2, 3, 5, 8):
+                raise ConfigError("living_spot_every must be 2, 3, 5 or 8")
+            if key == "living_layout_swaps" and val not in (0, 1, 2, 3):
+                raise ConfigError("living_layout_swaps must be 1, 2, 3 or 0 (keep the layout)")
             if key == "clip_every_minutes" and val not in (0, 15, 30, 60, 120, 240):
                 raise ConfigError("clip_every_minutes must be 0, 15, 30, 60, 120 or 240")
             if key == "clip_seconds" and not 5 <= val <= 120:

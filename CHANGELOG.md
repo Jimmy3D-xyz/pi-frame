@@ -3,6 +3,7 @@
 Each version and what it brought, newest first. The full details are in the
 commit messages; releases are on the [Releases](https://github.com/Jimmy3D-xyz/pi-frame/releases) page.
 
+- **0.39.0-beta.8** (2026-12-11, test): More control over the collage styles. Living collage: how often a new layout comes, how often a photo goes full screen, and 3D swaps on or off. Build-up: how many photos it starts with and builds up to. Ever-changing: how many photos it starts with, the most it shows, and how often each kind of change happens. Build-up and Ever-changing: which big finishes to use.
 - **0.39.0-beta.7** (2026-12-11, test): A new slideshow style, Ever-changing: Living collage and Build-up mixed together. It starts with one, two or three photos; at each change a photo is swapped, added or taken away, or one fills the screen for a while; with four or more, now and then a big finish and a fresh start.
 - **0.39.0-beta.6** (2026-12-09, test): A Living collage on a frame with only a few photos fills every space again (it can reuse photos shown lately).
 - **0.39.0-beta.5** (2026-12-09, test): Build-up's big finishes take turns: Fireworks, Shatter (the collage breaks like glass), Whirlwind (the photos turn into swirling dots), Tile wave and Confetti.

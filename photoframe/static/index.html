@@ -315,6 +315,9 @@
   .mcard.fold > details[open] > summary { margin-bottom: .8rem; }
   .mcard.fold > details > summary:focus-visible { outline: 2px solid var(--sage); outline-offset: 4px; border-radius: 4px; }
   .hwcard fieldset { margin: 1.4rem 0 0; }
+  .finale-pick { margin: .4rem 0 .6rem; display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; }
+  .finale-pick legend { font-family: inherit; font-size: .95rem; font-weight: 600; margin-bottom: .3rem; padding: 0; }
+  .finale-pick .toggle { margin: 0; }
   #f-display { margin-bottom: 1.8rem; }
   .hwcard legend, #f-frame legend { font-size: 1rem; }
   /* ---------- admin options: shown only while unlocked ---------- */
@@ -467,7 +470,7 @@
             <div class="style-head">
               <input type="checkbox" name="sstyle" value="living" aria-label="Use Living collage">
               <button type="button" class="style-open" aria-expanded="false" aria-controls="sb-living">
-                <span class="style-text"><b>Living collage</b><span class="style-now" hidden>Showing now</span><br><small>One photo at a time swapped for another, like prints laid on a table. A new layout once every space has changed twice.</small></span>
+                <span class="style-text"><b>Living collage</b><span class="style-now" hidden>Showing now</span><br><small>One photo at a time swapped for another, like prints laid on a table, and now and then a new layout.</small></span>
                 <span class="chev" aria-hidden="true"></span>
               </button>
             </div>
@@ -478,22 +481,43 @@
               <label class="field"><span>Swap a photo every</span>
                 <select data-ovl="living_minutes" data-num><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
               </div>
+              <div class="row">
+              <label class="field"><span>New layout after each space has changed</span>
+                <select data-ovl="living_layout_swaps" data-num><option value="1">Once</option><option value="2">Twice</option><option value="3">Three times</option><option value="0">Never (keep the layout)</option></select></label>
+              </div>
+              <label class="toggle" style="margin:.2rem 0 .3rem"><input type="checkbox" data-ovl="swap_3d"> Swapped photos turn over in 3D now and then</label>
               <label class="toggle" style="margin:.2rem 0 .3rem"><input type="checkbox" data-ovl="living_spotlight"> Now and then, show one of its photos full screen</label>
-              <p class="note" style="margin:0">After every few swaps, one photo grows out of its spot for as long as Story's "Show each photo for", then shrinks back. Photos in a collage is shared with Story and Spotlight.</p>
+              <label class="field" id="living-spot-every"><span>Full screen after every</span>
+                <select data-ovl="living_spot_every" data-num><option value="2">2 swaps</option><option value="3">3 swaps</option><option value="5">5 swaps</option><option value="8">8 swaps</option></select></label>
+              <p class="note" style="margin:0">A photo shown full screen grows out of its spot for as long as Story's "Show each photo for", then shrinks back. Photos in a collage is shared with Story and Spotlight; the 3D switch with Ever-changing.</p>
             </div>
           </div>
           <div class="style-card" data-style="buildup">
             <div class="style-head">
               <input type="checkbox" name="sstyle" value="buildup" aria-label="Use Build-up">
               <button type="button" class="style-open" aria-expanded="false" aria-controls="sb-buildup">
-                <span class="style-text"><b>Build-up</b><span class="style-now" hidden>Showing now</span><br><small>One photo, then two, then three, a photo added at every change until there are six. Then a big finish (fireworks, shattering glass, a whirlwind, a wave of tiles or confetti) to a single photo, and it starts again.</small></span>
+                <span class="style-text"><b>Build-up</b><span class="style-now" hidden>Showing now</span><br><small>One photo, then two, then three, a photo added at every change until there are six (or as many as you choose). Then a big finish (fireworks, shattering glass, a whirlwind, a wave of tiles or confetti), and it starts again.</small></span>
                 <span class="chev" aria-hidden="true"></span>
               </button>
             </div>
             <div class="style-body" id="sb-buildup" hidden>
+              <div class="row">
+              <label class="field"><span>Start with</span>
+                <select data-ovl="build_start" data-num><option value="1">1 photo</option><option value="2">2 photos</option><option value="3">3 photos</option></select></label>
+              <label class="field"><span>Build up to</span>
+                <select data-ovl="build_top" data-num><option value="2">2 photos</option><option value="3">3 photos</option><option value="4">4 photos</option><option value="5">5 photos</option><option value="6">6 photos</option></select></label>
               <label class="field"><span>Add a photo every</span>
                 <select data-ovl="build_minutes" data-num><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
-              <p class="note" style="margin:0">The photos already showing stay close to where they were as each new one squeezes in.</p>
+              </div>
+              <fieldset class="finale-pick">
+                <legend>Big finishes (they take turns)</legend>
+                <label class="toggle"><input type="checkbox" name="finale" value="fireworks"> Fireworks</label>
+                <label class="toggle"><input type="checkbox" name="finale" value="shatter"> Shatter</label>
+                <label class="toggle"><input type="checkbox" name="finale" value="whirlwind"> Whirlwind</label>
+                <label class="toggle"><input type="checkbox" name="finale" value="tiles"> Tile wave</label>
+                <label class="toggle"><input type="checkbox" name="finale" value="confetti"> Confetti</label>
+              </fieldset>
+              <p class="note" style="margin:0">The photos already showing stay close to where they were as each new one squeezes in. With no big finishes ticked, the fresh start sweeps in. The big finishes are shared with Ever-changing.</p>
             </div>
           </div>
           <div class="style-card" data-style="mixed">
@@ -505,9 +529,32 @@
               </button>
             </div>
             <div class="style-body" id="sb-mixed" hidden>
+              <div class="row">
+              <label class="field"><span>Start with</span>
+                <select data-ovl="mixed_start" data-num><option value="0">A mix (1–3)</option><option value="1">1 photo</option><option value="2">2 photos</option><option value="3">3 photos</option></select></label>
+              <label class="field"><span>No more than</span>
+                <select data-ovl="mixed_top" data-num><option value="2">2 photos</option><option value="3">3 photos</option><option value="4">4 photos</option><option value="5">5 photos</option><option value="6">6 photos</option></select></label>
               <label class="field"><span>Make a change every</span>
                 <select data-ovl="mixed_minutes" data-num><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
-              <p class="note" style="margin:0">It never goes past six photos, and the big finish only comes with four or more on screen (likeliest with six). A photo in the spotlight stays for Story's "Show each photo for"; Living collage's spotlight switch turns that on or off here too.</p>
+              </div>
+              <p class="note" style="margin:.3rem 0">How often each kind of change happens:</p>
+              <div class="row">
+              <label class="field"><span>Swap a photo</span><select data-ovl="mixed_swap" data-num><option value="3">Often</option><option value="2">Sometimes</option><option value="1">Rarely</option><option value="0">Never</option></select></label>
+              <label class="field"><span>Add a photo</span><select data-ovl="mixed_add" data-num><option value="3">Often</option><option value="2">Sometimes</option><option value="1">Rarely</option><option value="0">Never</option></select></label>
+              <label class="field"><span>Take a photo away</span><select data-ovl="mixed_remove" data-num><option value="3">Often</option><option value="2">Sometimes</option><option value="1">Rarely</option><option value="0">Never</option></select></label>
+              <label class="field"><span>One photo full screen</span><select data-ovl="mixed_spot" data-num><option value="3">Often</option><option value="2">Sometimes</option><option value="1">Rarely</option><option value="0">Never</option></select></label>
+              <label class="field"><span>Big finish</span><select data-ovl="mixed_finale" data-num><option value="3">Often</option><option value="2">Sometimes</option><option value="1">Rarely</option><option value="0">Never</option></select></label>
+              </div>
+              <label class="toggle" style="margin:.2rem 0 .3rem"><input type="checkbox" data-ovl="swap_3d"> Swapped photos turn over in 3D now and then</label>
+              <fieldset class="finale-pick">
+                <legend>Big finishes (they take turns)</legend>
+                <label class="toggle"><input type="checkbox" name="finale" value="fireworks"> Fireworks</label>
+                <label class="toggle"><input type="checkbox" name="finale" value="shatter"> Shatter</label>
+                <label class="toggle"><input type="checkbox" name="finale" value="whirlwind"> Whirlwind</label>
+                <label class="toggle"><input type="checkbox" name="finale" value="tiles"> Tile wave</label>
+                <label class="toggle"><input type="checkbox" name="finale" value="confetti"> Confetti</label>
+              </fieldset>
+              <p class="note" style="margin:0">The big finish only comes when the collage is near its most photos (likeliest when full), then it starts afresh. A photo shown full screen stays for Story's "Show each photo for". The 3D switch is shared with Living collage, the big finishes with Build-up.</p>
             </div>
           </div>
         </div>
@@ -2692,12 +2739,18 @@ function showStyleSettings() {
   const now = status && status.style_now;
   document.querySelectorAll(".style-card").forEach(c => c.querySelector(".style-now").hidden = !(several && c.dataset.style === now));
   $("#style-switch").hidden = !several;
-  $("#style-help").textContent = (several ? "A round is one story, one Spotlight collage and its photos, a living collage's layout (until every spot has changed twice), a Build-up from one photo to six, an Ever-changing collage until its big finish, or 5 Classic photos; a style never stops half-way through one. " : "") +
+  $("#style-help").textContent = (several ? "A round is one story, one Spotlight collage and its photos, a living collage's layout, a Build-up to its big finish, an Ever-changing collage until its big finish, or 5 Classic photos; a style never stops half-way through one. " : "") +
     (on.some(s => s !== "classic") && config.rotation_mode === "url" ? "Collage styles only use photos stored on this frame." : "");
   $('[data-ovl="clip_seconds"]').closest("label").hidden = !config.clip_every_minutes;
+  $("#living-spot-every").hidden = !config.living_spotlight;
+  document.querySelectorAll('input[name="finale"]').forEach(c => c.checked = (config.finales || []).includes(c.value));
   $("#fun-own-row").hidden = config.overlay_fun === "off";
   if (document.activeElement !== $("#fun-own")) $("#fun-own").value = (config.fun_custom || []).join("\n");
 }
+document.querySelectorAll(".finale-pick").forEach(box => box.onchange = () => {
+  const ticked = [...box.querySelectorAll('input[name="finale"]')].filter(c => c.checked).map(c => c.value);
+  saveOverlay({ finales: ticked }, ticked.length ? null : "No big finishes: the fresh start sweeps in instead");
+});
 function openStyle(card, open) {
   const btn = card.querySelector(".style-open");
   btn.setAttribute("aria-expanded", open ? "true" : "false");
