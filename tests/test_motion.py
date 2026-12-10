@@ -3,6 +3,8 @@
 import time
 
 import numpy as np
+import random
+
 import pytest
 from PIL import Image, ImageDraw
 
@@ -641,3 +643,38 @@ def test_finishes_take_turns(mframe):
     for i in range(0, len(seen), len(finales.KINDS)):
         assert sorted(seen[i:i + len(finales.KINDS)]) == sorted(finales.KINDS)  # every one, each time round
     assert all(a != b for a, b in zip(seen, seen[1:]))  # never the same twice running
+
+
+def test_ever_changing_swaps_adds_removes_spotlights_and_finishes(mframe):
+    random.seed(11)
+    mframe.cfg.update({"slideshow_styles": ["mixed"], "mixed_minutes": 3})
+    msgs, sizes = [], []
+    for _ in range(60):
+        ok, msg = mframe.rotate()
+        assert ok
+        wait_turn(mframe)
+        msgs.append(msg)
+        sizes.append(len(mframe._mixed["photos"]))
+    text = " | ".join(msgs)
+    assert msgs[0].startswith("ever-changing: a fresh start")
+    for what in ("swapped in", "added a photo", "took a photo away", "spotlight on", "back to the collage"):
+        assert what in text, what
+    finishes = [m for m in msgs[1:] if "fresh start" in m]
+    assert finishes and all("(" in m for m in finishes)  # each fresh start came with a big finish
+    assert max(sizes) <= 6 and min(sizes) >= 1
+    for m, n in zip(msgs, sizes):  # a fresh start has one, two or three photos
+        if "fresh start" in m:
+            assert n <= 3
+    assert 170 <= mframe._step_due - time.time() <= 181 or "spotlight" in msgs[-1]
+
+
+def test_ever_changing_finish_only_with_four_or_more(mframe):
+    mframe.cfg.update({"slideshow_styles": ["mixed"]})
+    mframe.rotate()
+    mx = mframe._mixed
+    for n in (1, 2, 3):
+        mx["photos"], mx["steps"], mx["last"] = mx["photos"][:1] * n, 10, None
+        assert all(mframe._mixed_choose(mx) != "finale" for _ in range(200))
+    mx["photos"] = mx["photos"][:1] * 6
+    assert any(mframe._mixed_choose(mx) == "finale" for _ in range(200))
+    assert all(mframe._mixed_choose(mx) != "add" for _ in range(200))  # never past six

@@ -57,6 +57,7 @@ DEFAULT_CONFIG: dict = {
     "single_minutes": 10,
     "living_minutes": 5,       # living collage: swap a photo this often
     "build_minutes": 1,        # build-up: add a photo this often
+    "mixed_minutes": 1,        # ever-changing: a change this often
     "living_spotlight": True,  # living collage: now and then, one of its photos full screen, then back
     # video moments: a short clip from a random point of a random video
     "clip_every_minutes": 0,   # 0 = off
@@ -163,7 +164,7 @@ _ENUMS = {
     "transition": {"fade", "none"},
     "transition_effects": {"fade", "moves", "all"},
     "overlay_corner": {"bottom-left", "bottom-right", "top-left", "top-right"},
-    "slideshow_style": {"classic", "story", "spotlight", "living", "buildup"},
+    "slideshow_style": {"classic", "story", "spotlight", "living", "buildup", "mixed"},
     "overlay_fun": {"off", "jokes", "facts", "both"},
     "overlay_size": {"small", "medium", "large"},
     "weather_units": {"c", "f"},
@@ -298,7 +299,7 @@ class ConfigStore:
             if key == "slideshow_styles":
                 if not isinstance(val, list) or not val or any(v not in _ENUMS["slideshow_style"] for v in val):
                     raise ConfigError(f"slideshow_styles must be a list of {sorted(_ENUMS['slideshow_style'])}")
-                order = ["classic", "story", "spotlight", "living", "buildup"]
+                order = ["classic", "story", "spotlight", "living", "buildup", "mixed"]
                 clean[key] = sorted(set(val), key=order.index)
                 clean["slideshow_style"] = clean[key][0]
                 continue
@@ -360,7 +361,7 @@ class ConfigStore:
                 raise ConfigError("style_switch_minutes must be 0 (every round), 30, 60, 120, 240 or 1440")
             if key == "collage_count" and val not in (0, 1, 2, 3, 4, 5, 6):
                 raise ConfigError("collage_count must be 1 to 6, or 0 (mix)")
-            if key in ("collage_minutes", "single_minutes", "living_minutes", "build_minutes") and not 1 <= val <= 240:
+            if key in ("collage_minutes", "single_minutes", "living_minutes", "build_minutes", "mixed_minutes") and not 1 <= val <= 240:
                 raise ConfigError(f"{key} must be 1 to 240")
             if key == "clip_every_minutes" and val not in (0, 15, 30, 60, 120, 240):
                 raise ConfigError("clip_every_minutes must be 0, 15, 30, 60, 120 or 240")

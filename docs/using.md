@@ -77,7 +77,7 @@ another space, from a different video when there is one, until every space
 has had a clip; then the collage carries on. **Stop video** ends the run.
 With no collage on screen, it plays one clip full screen.
 
-After any video in a collage style (Story, Spotlight, Living collage or Build-up),
+After any video in a collage style (Story, Spotlight, Living collage, Build-up or Ever-changing),
 the frame goes back to the picture that was on screen before it.
 
 **Sound** is off by default. When on, it goes to the HDMI port the monitor
@@ -128,18 +128,28 @@ Tap a style's name (not its tick box) to open its settings.
     tumbles down over the photos.
 
   With 3D turns off, the new photo sweeps in over the six instead.
+- **Ever-changing**: Living collage and Build-up mixed together. It starts
+  with one, two or three photos, and at each change ("Make a change every",
+  1 minute to start with) something different happens: a photo is swapped
+  for another, a photo is added, a photo is taken away, or one grows to fill
+  the screen for a while and goes back. It never goes past six photos. With
+  four or more on screen, now and then comes one of Build-up's big finishes
+  (likeliest with six), and a fresh start of one, two or three photos.
 
 With several ticked, the frame changes style after every round, or every
 30 minutes to a day (Take turns), always at the end of a round, never
 half-way through one. A round is one story, one Spotlight collage and its
 photos, a living collage's layout (until every spot has changed twice), a
-Build-up from one photo to six, or 5 Classic photos. The web page says which style is showing.
+Build-up from one photo to six, an Ever-changing collage until its big
+finish, or 5 Classic photos. The web page says which style is showing.
 
 Story and Spotlight share their collage and photo times (e.g. 5 and 10
 minutes); Living collage has its own swap time (5 minutes to start with)
-and Build-up its own time between photos (1 minute).
+Build-up its own time between photos (1 minute) and Ever-changing its own
+time between changes (1 minute).
 Collages put portrait photos in tall spaces and suit both screen shapes.
-Story, Spotlight, Living collage and Build-up use photos stored on the frame.
+Story, Spotlight, Living collage, Build-up and Ever-changing use photos
+stored on the frame.
 
 **Next** moves on one step: the next photo, collage or swap. **New set**
 (next to it on the web page, or hold the Next button for a second) skips

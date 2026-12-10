@@ -496,6 +496,20 @@
               <p class="note" style="margin:0">The photos already showing stay close to where they were as each new one squeezes in.</p>
             </div>
           </div>
+          <div class="style-card" data-style="mixed">
+            <div class="style-head">
+              <input type="checkbox" name="sstyle" value="mixed" aria-label="Use Ever-changing">
+              <button type="button" class="style-open" aria-expanded="false" aria-controls="sb-mixed">
+                <span class="style-text"><b>Ever-changing</b><span class="style-now" hidden>Showing now</span><br><small>Living collage and Build-up together: at each change a photo is swapped, added or taken away, or one fills the screen for a while. Now and then a big finish and a fresh start of one, two or three photos.</small></span>
+                <span class="chev" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="style-body" id="sb-mixed" hidden>
+              <label class="field"><span>Make a change every</span>
+                <select data-ovl="mixed_minutes" data-num><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
+              <p class="note" style="margin:0">It never goes past six photos, and the big finish only comes with four or more on screen (likeliest with six). A photo in the spotlight stays for Story's "Show each photo for"; Living collage's spotlight switch turns that on or off here too.</p>
+            </div>
+          </div>
         </div>
         <label class="field" id="style-switch"><span>Take turns</span>
           <select data-ovl="style_switch_minutes" data-num><option value="0">After every round</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="120">Every 2 hours</option><option value="240">Every 4 hours</option><option value="1440">Every day</option></select></label>
@@ -2664,7 +2678,7 @@ document.querySelectorAll("[data-btn]").forEach(el => el.onchange = async () => 
   showButtonSettings(); loadButtons();
 });
 /* ---------- slideshow style, jokes and facts, resolution ---------- */
-const STYLE_NAMES = { classic: "Classic", story: "Story", spotlight: "Spotlight", living: "Living collage", buildup: "Build-up" };
+const STYLE_NAMES = { classic: "Classic", story: "Story", spotlight: "Spotlight", living: "Living collage", buildup: "Build-up", mixed: "Ever-changing" };
 function ticked() {
   return config.slideshow_styles && config.slideshow_styles.length ? config.slideshow_styles : [config.slideshow_style || "classic"];
 }
@@ -2678,7 +2692,7 @@ function showStyleSettings() {
   const now = status && status.style_now;
   document.querySelectorAll(".style-card").forEach(c => c.querySelector(".style-now").hidden = !(several && c.dataset.style === now));
   $("#style-switch").hidden = !several;
-  $("#style-help").textContent = (several ? "A round is one story, one Spotlight collage and its photos, a living collage's layout (until every spot has changed twice), a Build-up from one photo to six, or 5 Classic photos; a style never stops half-way through one. " : "") +
+  $("#style-help").textContent = (several ? "A round is one story, one Spotlight collage and its photos, a living collage's layout (until every spot has changed twice), a Build-up from one photo to six, an Ever-changing collage until its big finish, or 5 Classic photos; a style never stops half-way through one. " : "") +
     (on.some(s => s !== "classic") && config.rotation_mode === "url" ? "Collage styles only use photos stored on this frame." : "");
   $('[data-ovl="clip_seconds"]').closest("label").hidden = !config.clip_every_minutes;
   $("#fun-own-row").hidden = config.overlay_fun === "off";
